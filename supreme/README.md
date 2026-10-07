@@ -1,4 +1,4 @@
-# Supreme — administration de la revente de Darsy
+# Supreme — administration de la revente de Darsy+
 
 **Dépôt privé (`coursup-prive`).** Ne jamais publier ce dossier (ni dans `lib`, ni dans `coursup`, ni en GitHub Pages).
 
@@ -11,7 +11,7 @@
 | `tests/` | `node tests/test.js` | — |
 
 ## Mise en service
-1. Nouveau projet Apps Script → coller `supreme.gs` → exécuter `configurerSupreme('mot de passe de 10+ caractères', 'ID du classeur modèle Darsy')`.
+1. Nouveau projet Apps Script → coller `supreme.gs` → exécuter `configurerSupreme('mot de passe de 10+ caractères', 'ID du classeur modèle Darsy+')`.
 2. Déployer en application web (exécuter en tant que moi) et noter l'URL `/exec`.
 3. Ouvrir `supreme.html` (avec `supreme-build.js` et `licence.gs` à côté), saisir l'URL et le mot de passe.
 

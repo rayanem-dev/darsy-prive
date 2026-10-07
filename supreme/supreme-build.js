@@ -1,5 +1,5 @@
 /**
- * supreme-build — fabrique les fichiers d'UN client à partir du Code.gs et de l'index.html de Darsy.
+ * supreme-build — fabrique les fichiers d'UN client à partir du Code.gs et de l'index.html de Darsy+.
  * Sans dépendance ; fonctionne dans Node (CLI) et dans le navigateur (supreme.html).
  *
  *   node supreme-build.js --code Code.gs --index index.html --licence licence.gs \
@@ -29,7 +29,7 @@
     c = c.replace(/(function syncCalendrier\(\) \{)/, "$1 licenceGarde_('syncCalendrier');");
     c = remplacerUnique(c, /(supprimerToutesAlertes, testAlerte, saveEnfantPhoto, supprimerDoublons)/, "$1, statutLicence", 'liste API');
     const lic = licenceGs.replace('__SUPREME_URL__', echapper(o.supremeUrl)).replace('__LICENCE_CLE__', echapper(o.cle));
-    return '// Darsy — fichier client « ' + String(o.nom || '').replace(/[\r\n]/g, ' ') + ' » généré par Supreme. Ne pas modifier à la main : régénérer depuis Supreme.\n' + c + '\n\n' + lic;
+    return '// Darsy+ — fichier client « ' + String(o.nom || '').replace(/[\r\n]/g, ' ') + ' » généré par Supreme. Ne pas modifier à la main : régénérer depuis Supreme.\n' + c + '\n\n' + lic;
   }
   /** index.html d'un client : pointe vers SON script. */
   function construireIndex(indexHtml, scriptUrl) {
@@ -37,7 +37,7 @@
     return remplacerUnique(indexHtml, /var DEFAULT_API_URL = '[^']*';/, "var DEFAULT_API_URL = '" + echapper(scriptUrl) + "';", 'DEFAULT_API_URL');
   }
   function lisezMoi(o) {
-    return 'DARSY — ' + o.nom + '\n\n1. Ouvrir script.google.com > Nouveau projet, coller tout Code.gs.\n2. Déployer > Nouveau déploiement > Application web (exécuter en tant que moi, accès : tout le monde).\n3. Copier l\'URL /exec, la coller dans Réglages > URL de l\'API (ou la fournir à Supreme pour régénérer index.html).\n4. Exécuter une fois installerDeclencheurs() et autoriserDrive().\nClé de licence : ' + o.cle + '\n';
+    return 'DARSY+ — ' + o.nom + '\n\n1. Ouvrir script.google.com > Nouveau projet, coller tout Code.gs.\n2. Déployer > Nouveau déploiement > Application web (exécuter en tant que moi, accès : tout le monde).\n3. Copier l\'URL /exec, la coller dans Réglages > URL de l\'API (ou la fournir à Supreme pour régénérer index.html).\n4. Exécuter une fois installerDeclencheurs() et autoriserDrive().\nClé de licence : ' + o.cle + '\n';
   }
   function construire(sources, o) {
     return {
