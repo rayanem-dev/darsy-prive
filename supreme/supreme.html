@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Supreme — administration</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1f2430;--mut:#6b7385;--br:#e3e6ef;--pri:#3b5bdb;--ok:#2b8a3e;--warn:#e67700;--ko:#c92a2a}
+:root[data-theme=dark]{--bg:#12141a;--card:#1c1f28;--tx:#e8eaf0;--mut:#98a0b3;--br:#2b2f3b;--pri:#748ffc;--ok:#69db7c;--warn:#ffa94d;--ko:#ff8787}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12141a;--card:#1c1f28;--tx:#e8eaf0;--mut:#98a0b3;--br:#2b2f3b;--pri:#748ffc;--ok:#69db7c;--warn:#ffa94d;--ko:#ff8787}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}h1{margin:0 0 4px;font-size:22px}.sub{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--br);border-radius:12px;padding:14px;margin:12px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.kpi{background:var(--card);border:1px solid var(--br);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:22px}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--br);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 2px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+button{border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}button.p{background:var(--pri);border-color:var(--pri);color:#fff}button.d{color:var(--ko)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--br);vertical-align:top;font-size:14px}th{font-size:12px;color:var(--mut)}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid currentColor}.actif{color:var(--ok)}.suspendu,.expire{color:var(--ko)}.bientot{color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:4px}.hide{display:none}.wrap{overflow-x:auto}code{font-size:12px;word-break:break-all}
+</style>
+</head>
+<body>
+<main>
+<h1>👑 Supreme</h1><div class="sub">Administration des clients Coursup — accès réservé au propriétaire.</div>
+
+<div id="login" class="card">
+  <label>URL Supreme (application web Apps Script, finit par /exec)</label><input id="url" placeholder="https://script.google.com/macros/s/…/exec">
+  <label>Mot de passe administrateur</label><input id="mdp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')connexion()">
+  <p><button class="p" onclick="connexion()">Se connecter</button></p><div id="err" class="sub" style="color:var(--ko)"></div>
+</div>
+
+<div id="app" class="hide">
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><b>➕ Nouveau client</b>
+    <div class="g"><div><label>Nom</label><input id="n-nom" placeholder="Famille Dupont"></div><div><label>E-mail</label><input id="n-email" type="email"></div>
+    <div><label>Plan</label><select id="n-plan"><option>standard</option><option>famille+</option><option>essai</option></select></div>
+    <div><label>Prix / mois (DA)</label><input id="n-prix" type="number" min="0"></div><div><label>Expiration</label><input id="n-exp" type="date"></div></div>
+    <p><button class="p" onclick="creer()">Créer (classeur séparé + clé de licence)</button></p></div>
+  <div class="card wrap"><b>Clients</b><table><thead><tr><th>Client</th><th>Statut</th><th>Expiration</th><th>Dernier contact</th><th>Actions</th></tr></thead><tbody id="liste"></tbody></table></div>
+  <div class="card" id="fab"><b>📦 Fichiers du client</b> <span class="sub" id="fab-nom"></span>
+    <div class="g"><div><label>Code.gs de Coursup (URL ou fichier)</label><input id="f-code" value="https://rayanem-dev.github.io/coursup/Code.gs"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
+    <div><label>index.html de Coursup (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/coursup/index.html"><input id="f-indexf" type="file" accept=".html"></div>
+    <div><label>ID de l'agenda Google du client (facultatif)</label><input id="f-agenda"></div>
+    <div><label>URL /exec du script déployé du client (après son 1er déploiement)</label><input id="f-url" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="enregUrl()" style="margin-top:4px">Enregistrer l'URL</button></div></div>
+    <p><button class="p" onclick="fabriquer()">Télécharger Code.gs + index.html + LISEZ-MOI</button></p><div id="f-err" class="sub" style="color:var(--ko)"></div></div>
+  <div class="card"><b>Journal</b><div class="sub" id="jr"></div></div>
+</div>
+</main>
+<script src="supreme-build.js"></script>
+<script>
+var URL_='',TOKEN='',CL=[],SEL=null,LIC=null;
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+try{$('url').value=localStorage.getItem('supreme_url')||'';}catch(e){}
+function api(fn,args,post){
+  var body=JSON.stringify({api:fn,args:args||[]});
+  return fetch(URL_,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body}).then(function(r){return r.json();}).then(function(r){
+    if(!r.ok)throw new Error(r.error||'Erreur');return r.data;});
+}
+function adm(fn){return api(fn,[TOKEN].concat([].slice.call(arguments,1)));}
+function connexion(){
+  URL_=$('url').value.trim();$('err').textContent='';
+  if(!/^https:\/\/script\.google\.com\//.test(URL_)){$('err').textContent='URL Supreme invalide.';return;}
+  api('connexion',[$('mdp').value]).then(function(d){TOKEN=d.token;$('mdp').value='';try{localStorage.setItem('supreme_url',URL_);}catch(e){}
+    $('login').classList.add('hide');$('app').classList.remove('hide');rafraichir();},function(e){$('err').textContent=e.message;});
+}
+function msg(e){alert(e.message||e);if(/Session expirée/.test(e.message||'')){location.reload();}}
+function rafraichir(){
+  Promise.all([adm('statistiques'),adm('listerClients'),adm('journal',30)]).then(function(r){
+    var s=r[0];CL=r[1];
+    $('kpis').innerHTML=[['Clients',s.total],['Actifs',s.actifs],['Suspendus',s.suspendus],['Expirés',s.expires],['Expirent < 30 j',s.expirentBientot],['Revenu / mois',(s.revenuMensuel||0).toLocaleString('fr-FR')+' DA']].map(function(k){return '<div class="kpi"><span class="sub">'+k[0]+'</span><b>'+esc(k[1])+'</b></div>';}).join('');
+    $('liste').innerHTML=CL.length?CL.map(function(c){
+      var st=c.StatutEffectif;
+      return '<tr><td><b>'+esc(c.Nom)+'</b><div class="sub">'+esc(c.Email)+' · '+esc(c.Plan)+' · '+(Number(c.Prix)||0)+' DA<br><code>'+esc(c.Cle)+'</code></div></td><td><span class="pill '+esc(st)+'">'+esc(st)+'</span></td><td>'+esc(String(c.Expiration||'—').slice(0,10))+'</td><td class="sub">'+esc(String(c.DernierPing||'jamais').slice(0,16).replace('T',' '))+'<br>'+esc(c.Version)+'</td>'
+        +'<td class="acts"><button onclick="act(\'prolongerClient\',\''+esc(c.ID)+'\',1)">+1 mois</button><button onclick="act(\'prolongerClient\',\''+esc(c.ID)+'\',12)">+12</button>'
+        +(c.Statut==='suspendu'?'<button onclick="act(\'reactiverClient\',\''+esc(c.ID)+'\')">Réactiver</button>':'<button onclick="act(\'suspendreClient\',\''+esc(c.ID)+'\')">Suspendre</button>')
+        +'<button onclick="choisir(\''+esc(c.ID)+'\')">📦 Fichiers</button><button onclick="nouvelleCle(\''+esc(c.ID)+'\')">🔑</button><button class="d" onclick="suppr(\''+esc(c.ID)+'\')">🗑</button></td></tr>';}).join(''):'<tr><td colspan="5" class="sub">Aucun client.</td></tr>';
+    $('jr').innerHTML=r[2].map(function(j){return esc(String(j.Date).slice(0,16).replace('T',' '))+' — '+esc(j.Action)+' '+esc(j.Detail);}).join('<br>')||'—';
+  }).catch(msg);
+}
+function creer(){
+  adm('creerClient',{Nom:$('n-nom').value,Email:$('n-email').value,Plan:$('n-plan').value,Prix:$('n-prix').value,Expiration:$('n-exp').value}).then(function(c){
+    ['n-nom','n-email','n-prix','n-exp'].forEach(function(i){$(i).value='';});rafraichir();choisir(c.ID);},msg);
+}
+function act(fn,id,arg){adm(fn,id,arg).then(rafraichir,msg);}
+function nouvelleCle(id){if(confirm('Générer une nouvelle clé ? L\'ancienne cessera de fonctionner : il faudra régénérer et redéployer le Code.gs du client.'))act('regenererCle',id);}
+function suppr(id){
+  var c=CL.filter(function(x){return x.ID===id;})[0];
+  if(prompt('Pour fermer « '+c.Nom+' », tape son nom exact :')!==c.Nom)return;
+  adm('supprimerClient',id,confirm('Mettre aussi son classeur à la corbeille Drive ? (OK = oui, Annuler = le conserver)')).then(rafraichir,msg);
+}
+function choisir(id){SEL=CL.filter(function(x){return x.ID===id;})[0]||SEL;if(!SEL){rafraichir();return;}$('fab-nom').textContent='— '+SEL.Nom;$('f-url').value=SEL.ScriptURL||'';$('fab').scrollIntoView({behavior:'smooth'});}
+function lireSource(urlId,fileId){
+  var f=$(fileId).files[0];
+  if(f)return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ko(new Error('Lecture impossible'));};r.readAsText(f);});
+  return fetch($(urlId).value.trim()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+' sur '+$(urlId).value);return r.text();});
+}
+function telecharger(nom,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=nom;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+function enregUrl(){if(!SEL)return;adm('modifierClient',SEL.ID,{ScriptURL:$('f-url').value.trim()}).then(function(c){SEL=c;rafraichir();},msg);}
+function fabriquer(){
+  $('f-err').textContent='';
+  if(!SEL){$('f-err').textContent='Choisis d\'abord un client (bouton 📦 Fichiers).';return;}
+  Promise.all([lireSource('f-code','f-codef'),lireSource('f-index','f-indexf'),fetch('licence.gs').then(function(r){if(!r.ok)throw new Error('licence.gs introuvable à côté de supreme.html');return r.text();})]).then(function(s){
+    var r=SupremeBuild.construire({code:s[0],index:s[1],licence:s[2]},{nom:SEL.Nom,sheet:SEL.SheetID,cle:SEL.Cle,supremeUrl:URL_,agenda:$('f-agenda').value.trim(),scriptUrl:$('f-url').value.trim()});
+    var pre=SupremeBuild.slug(SEL.Nom)+'_';
+    Object.keys(r.fichiers).forEach(function(f,i){setTimeout(function(){telecharger(pre+f,r.fichiers[f]);},i*400);});
+  }).catch(function(e){$('f-err').textContent=e.message;});
+}
+</script>
+</body>
+</html>
