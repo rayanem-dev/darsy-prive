@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
 </head>
 <body>
 <main>
-<h1>👑 Supreme</h1><div class="sub">Administration des clients Coursup — accès réservé au propriétaire.</div>
+<h1>👑 Supreme</h1><div class="sub">Administration des clients Darsy — accès réservé au propriétaire.</div>
 
 <div id="login" class="card">
   <label>URL Supreme (application web Apps Script, finit par /exec)</label><input id="url" placeholder="https://script.google.com/macros/s/…/exec">
@@ -40,8 +40,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
     <p><button class="p" onclick="creer()">Créer (classeur séparé + clé de licence)</button></p></div>
   <div class="card wrap"><b>Clients</b><table><thead><tr><th>Client</th><th>Statut</th><th>Expiration</th><th>Dernier contact</th><th>Actions</th></tr></thead><tbody id="liste"></tbody></table></div>
   <div class="card" id="fab"><b>📦 Fichiers du client</b> <span class="sub" id="fab-nom"></span>
-    <div class="g"><div><label>Code.gs de Coursup (URL ou fichier)</label><input id="f-code" value="https://rayanem-dev.github.io/coursup/Code.gs"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
-    <div><label>index.html de Coursup (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/coursup/index.html"><input id="f-indexf" type="file" accept=".html"></div>
+    <div class="g"><div><label>Code.gs de Darsy (URL ou fichier)</label><input id="f-code" value="https://rayanem-dev.github.io/coursup/Code.gs"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
+    <div><label>index.html de Darsy (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/coursup/index.html"><input id="f-indexf" type="file" accept=".html"></div>
     <div><label>ID de l'agenda Google du client (facultatif)</label><input id="f-agenda"></div>
     <div><label>URL /exec du script déployé du client (après son 1er déploiement)</label><input id="f-url" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="enregUrl()" style="margin-top:4px">Enregistrer l'URL</button></div></div>
     <p><button class="p" onclick="fabriquer()">Télécharger Code.gs + index.html + LISEZ-MOI</button></p><div id="f-err" class="sub" style="color:var(--ko)"></div></div>

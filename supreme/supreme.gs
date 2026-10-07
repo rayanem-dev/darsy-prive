@@ -1,12 +1,12 @@
 /**
- * SUPREME — compte administrateur suprême pour la revente de Coursup.
+ * SUPREME — compte administrateur suprême pour la revente de Darsy.
  * Application web Apps Script À PART (compte du propriétaire), jamais livrée aux clients.
  *
  * Rôle : registre des clients (un classeur Google Sheets SÉPARÉ par client), clés de licence,
  * suspension / expiration, journal. Les scripts clients appellent `verifierLicence` (voir licence.gs).
  *
  * MISE EN SERVICE (une seule fois) :
- *  1. Coller ce fichier dans un nouveau projet Apps Script, puis exécuter configurerSupreme('mot de passe long', 'ID du classeur modèle Coursup').
+ *  1. Coller ce fichier dans un nouveau projet Apps Script, puis exécuter configurerSupreme('mot de passe long', 'ID du classeur modèle Darsy').
  *  2. Déployer en application web (exécuter en tant que moi, accès : tout le monde — l'API est protégée par mot de passe et jeton).
  *  3. Coller l'URL /exec dans supreme.html (champ « URL Supreme »).
  */
@@ -93,7 +93,7 @@ function registre_() {
   const p = PropertiesService.getScriptProperties();
   let id = p.getProperty('REGISTRE_ID'), ss;
   if (id) ss = SpreadsheetApp.openById(id);
-  else { ss = SpreadsheetApp.create('Supreme — clients Coursup'); p.setProperty('REGISTRE_ID', ss.getId()); }
+  else { ss = SpreadsheetApp.create('Supreme — clients Darsy'); p.setProperty('REGISTRE_ID', ss.getId()); }
   [['Clients', CLIENTS_COLS], ['Journal', JOURNAL_COLS]].forEach(([n, cols]) => {
     if (!ss.getSheetByName(n)) { const s = ss.insertSheet(n); s.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold'); s.setFrozenRows(1); }
   });
@@ -121,7 +121,7 @@ function journaliser_(action, clientId, detail) {
   try { registre_().getSheetByName('Journal').appendRow([new Date().toISOString(), action, clientId || '', detail || '']); } catch (e) { /* le journal ne doit jamais bloquer */ }
 }
 function aujourdhui_() { return Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'); }
-function nouvelleCle_() { const h = Utilities.getUuid().replace(/-/g, '').toUpperCase(); return 'CSP-' + h.slice(0, 4) + '-' + h.slice(4, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16); }
+function nouvelleCle_() { const h = Utilities.getUuid().replace(/-/g, '').toUpperCase(); return 'DRS-' + h.slice(0, 4) + '-' + h.slice(4, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16); }
 function statutEffectif_(c) {
   if (c.Statut === 'supprime') return 'supprime';
   if (c.Statut === 'suspendu') return 'suspendu';
@@ -133,10 +133,10 @@ function vue_(c) { return Object.assign({}, c, { StatutEffectif: statutEffectif_
 // ---------- Licence (appelée par les scripts clients, SANS jeton) ----------
 function verifierLicence(cle, version) {
   const c = lire_().find(x => x.Cle && egal_(x.Cle, String(cle || '')));
-  if (!c) return { statut: 'inconnue', message: 'Licence inconnue : contacte ton fournisseur Coursup.' };
+  if (!c) return { statut: 'inconnue', message: 'Licence inconnue : contacte ton fournisseur Darsy.' };
   maj_(c.ID, { DernierPing: new Date().toISOString(), Version: String(version || '') });
   const st = statutEffectif_(c);
-  const msg = { actif: '', suspendu: 'Abonnement suspendu : contacte ton fournisseur Coursup.', expire: 'Abonnement expiré le ' + String(c.Expiration).slice(0, 10) + ' : contacte ton fournisseur Coursup.', supprime: 'Compte fermé.' };
+  const msg = { actif: '', suspendu: 'Abonnement suspendu : contacte ton fournisseur Darsy.', expire: 'Abonnement expiré le ' + String(c.Expiration).slice(0, 10) + ' : contacte ton fournisseur Darsy.', supprime: 'Compte fermé.' };
   return { statut: st, expiration: String(c.Expiration || '').slice(0, 10), plan: c.Plan, message: msg[st] };
 }
 
@@ -164,7 +164,7 @@ function creerClient(o) {
   if (lire_().some(c => c.Statut !== 'supprime' && String(c.Nom).toLowerCase() === nom.toLowerCase())) throw new Error('Un client porte déjà ce nom.');
   const modele = PropertiesService.getScriptProperties().getProperty('MODELE_ID');
   if (!modele) throw new Error('Classeur modèle non défini (configurerSupreme).');
-  const copie = DriveApp.getFileById(modele).makeCopy('Coursup — ' + nom);
+  const copie = DriveApp.getFileById(modele).makeCopy('Darsy — ' + nom);
   const c = {
     ID: Utilities.getUuid().slice(0, 8), Nom: nom, Email: String(o.Email || '').trim(), Cle: nouvelleCle_(), SheetID: copie.getId(),
     ScriptURL: String(o.ScriptURL || '').trim(), Plan: o.Plan || 'standard', Statut: 'actif', Expiration: String(o.Expiration || '').slice(0, 10),

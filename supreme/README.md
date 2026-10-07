@@ -1,4 +1,4 @@
-# Supreme — administration de la revente de Coursup
+# Supreme — administration de la revente de Darsy
 
 **Dépôt privé (`coursup-prive`).** Ne jamais publier ce dossier (ni dans `lib`, ni dans `coursup`, ni en GitHub Pages).
 
@@ -11,12 +11,12 @@
 | `tests/` | `node tests/test.js` | — |
 
 ## Mise en service
-1. Nouveau projet Apps Script → coller `supreme.gs` → exécuter `configurerSupreme('mot de passe de 10+ caractères', 'ID du classeur modèle Coursup')`.
+1. Nouveau projet Apps Script → coller `supreme.gs` → exécuter `configurerSupreme('mot de passe de 10+ caractères', 'ID du classeur modèle Darsy')`.
 2. Déployer en application web (exécuter en tant que moi) et noter l'URL `/exec`.
 3. Ouvrir `supreme.html` (avec `supreme-build.js` et `licence.gs` à côté), saisir l'URL et le mot de passe.
 
 ## Vendre à un client
-1. **Nouveau client** : un classeur séparé est copié depuis le modèle et une clé `CSP-XXXX-XXXX-XXXX-XXXX` est créée.
+1. **Nouveau client** : un classeur séparé est copié depuis le modèle et une clé `DRS-XXXX-XXXX-XXXX-XXXX` est créée.
 2. **📦 Fichiers** : télécharge `Code.gs` + `index.html` personnalisés (identifiants du propriétaire retirés).
 3. Déployer le `Code.gs` du client en application web, saisir l'URL /exec dans Supreme, regénérer `index.html`.
 4. Suspendre / prolonger / changer la clé depuis le tableau de bord.

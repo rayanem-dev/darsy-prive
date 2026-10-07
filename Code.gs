@@ -1,5 +1,5 @@
 /**
- * Cours particuliers — Jawad & Leila (v3)
+ * Darsy — suivi des cours particuliers (v3)
  * Modèle : un COURS = enfant + matière + prof + forfait mensuel + nb de séances/mois.
  * Onglets créés automatiquement : Enfants, Cours, Sessions, Versements, Ecole, Config, CalSync.
  *
@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.07.1';
+const VERSION = '2026.10.07.2';
 const SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
 // dessus, au lieu du calendrier personnel de celui qui exécute le script. Comme c'est un
@@ -61,9 +61,9 @@ function doGet(e) {
   }
   if (p.manifest === '1') {
     const manifest = {
-      name: 'Cours particuliers',
-      short_name: 'Cours',
-      description: 'Suivi des cours particuliers — Jawad & Leila',
+      name: 'Darsy',
+      short_name: 'Darsy',
+      description: 'Darsy — suivi des cours particuliers',
       start_url: ScriptApp.getService().getUrl(),
       scope: ScriptApp.getService().getUrl(),
       display: 'standalone',
@@ -82,7 +82,7 @@ function doGet(e) {
   }
   if (p.api) return handleApi_(p.api, p.args ? JSON.parse(p.args) : []);
   return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Cours particuliers')
+    .setTitle('Darsy')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -594,7 +594,7 @@ const CONFIG_PROPS_ = {
 function exporterBase() {
   const tables = {};
   TABLES_SAUVEGARDE_.forEach(n => { inval_(n); tables[n] = read_(n); });
-  return { app: 'coursup', format: 1, version: VERSION, date: new Date().toISOString(), tables: tables, config: getConfig() };
+  return { app: 'darsy', format: 1, version: VERSION, date: new Date().toISOString(), tables: tables, config: getConfig() };
 }
 
 /** Écrit `rows` (tableau d'objets) dans l'onglet `name` en remplaçant tout son contenu. */
@@ -611,7 +611,7 @@ function remplacerTable_(name, rows) {
 }
 
 function validerSauvegarde_(b) {
-  if (!b || b.app !== 'coursup' || !b.tables) throw new Error("Ce fichier n'est pas une sauvegarde Coursup.");
+  if (!b || (b.app !== 'darsy' && b.app !== 'coursup') || !b.tables) throw new Error("Ce fichier n'est pas une sauvegarde Darsy.");
   TABLES_SAUVEGARDE_.forEach(n => {
     const t = b.tables[n];
     if (!Array.isArray(t)) throw new Error('Sauvegarde incomplète : table « ' + n + ' » absente.');

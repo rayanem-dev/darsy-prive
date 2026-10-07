@@ -36,7 +36,7 @@ const r = call('connexion', 'un-mot-de-passe-long'); t('bonne connexion', r.ok &
 const tok = r.data.token;
 
 const c1 = admin(tok, 'creerClient', { Nom: 'Famille Dupont', Email: 'd@x.fr', Prix: 3000, Expiration: '2999-01-01' });
-t('création + clé', c1.ok && /^CSP-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(c1.data.Cle));
+t('création + clé', c1.ok && /^DRS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(c1.data.Cle));
 const c2 = admin(tok, 'creerClient', { Nom: 'Famille Martin' });
 t('classeur séparé par client', c1.data.SheetID !== modele && c2.data.SheetID !== c1.data.SheetID && c2.data.Cle !== c1.data.Cle);
 t('doublon de nom refusé', admin(tok, 'creerClient', { Nom: 'famille dupont' }).ok === false);
@@ -45,7 +45,7 @@ t('liste', admin(tok, 'listerClients').data.length === 2);
 
 let l = call('verifierLicence', c1.data.Cle, '2026.10.07.1').data; t('licence active', l.statut === 'actif');
 t('ping enregistré', admin(tok, 'listerClients').data.find(c => c.ID === c1.data.ID).Version === '2026.10.07.1');
-t('clé inconnue / vide', call('verifierLicence', 'CSP-FAUX').data.statut === 'inconnue' && call('verifierLicence', '').data.statut === 'inconnue');
+t('clé inconnue / vide', call('verifierLicence', 'DRS-FAUX').data.statut === 'inconnue' && call('verifierLicence', '').data.statut === 'inconnue');
 admin(tok, 'suspendreClient', c1.data.ID); t('suspendu', call('verifierLicence', c1.data.Cle).data.statut === 'suspendu');
 admin(tok, 'reactiverClient', c1.data.ID); t('réactivé', call('verifierLicence', c1.data.Cle).data.statut === 'actif');
 admin(tok, 'modifierClient', c1.data.ID, { Expiration: '2020-01-01' }); l = call('verifierLicence', c1.data.Cle).data;
