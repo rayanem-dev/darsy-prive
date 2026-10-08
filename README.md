@@ -39,3 +39,19 @@ Tests : `node tests/test.js`.
 - Tous les clients partagent les quotas Google de ton compte (suffisant pour quelques dizaines de familles).
 - Les rappels Google Agenda ne sont activés que pour les comptes qui ont un `AgendaID` (champ modifiable par l'admin) : à industrialiser plus tard.
 - Données des clients dans ton compte Google : prévoir une mention de confidentialité.
+
+## Déploiement automatique GitHub → Apps Script
+À chaque mise à jour de `main` touchant le serveur, `.github/workflows/deploy.yml` : vérifie (interface admin à jour, syntaxe, 68 tests, aucun mot de passe dans `INSTALL`), puis envoie le code dans Apps Script (`clasp push`) et publie une nouvelle version du déploiement existant (`clasp deploy -i`) : **l'adresse /exec ne change pas**. Si un contrôle échoue, rien n'est envoyé.
+
+Configuration, une seule fois :
+1. Active l'API : https://script.google.com/home/usersettings → « API Google Apps Script » = activée.
+2. Sur ton ordinateur : `npm install -g @google/clasp@2.4.2`, puis `clasp login` (connecte-toi avec le compte propriétaire du script). Le fichier `~/.clasprc.json` est créé.
+3. Dans ce dépôt : Settings → Secrets and variables → Actions → New repository secret :
+   - `CLASPRC_JSON` = tout le contenu de `~/.clasprc.json` ;
+   - `APPS_SCRIPT_ID` = l'identifiant du script (Apps Script → Paramètres du projet → ID du script) ;
+   - `APPS_SCRIPT_DEPLOYMENT_ID` = l'ID du déploiement web actuel (Déployer → Gérer les déploiements → « ID du déploiement »).
+4. Vérifie que le fuseau du projet (Paramètres du projet → Fuseau horaire) est bien celui de `appsscript.json` (`Africa/Algiers`) : sinon corrige le fichier avant le premier envoi, car il remplace le manifeste du projet.
+5. Onglet Actions → « Déployer sur Apps Script » → Run workflow pour un premier essai.
+
+Attention : `CLASPRC_JSON` donne accès à Apps Script de ton compte Google. Ne le colle jamais ailleurs ; en cas de doute, révoque l'accès sur https://myaccount.google.com/permissions et refais `clasp login`.
+Le bloc `INSTALL` reste vide dans le dépôt : `installer()` se lance une fois à la main (les mots de passe ne passent jamais par GitHub).

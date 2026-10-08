@@ -1,0 +1,56 @@
+name: Déployer sur Apps Script
+
+# À chaque mise à jour du serveur sur main : contrôles, puis envoi dans Apps Script et nouvelle version du déploiement
+# (l'adresse /exec ne change pas). Si un contrôle échoue, RIEN n'est envoyé en production.
+on:
+  push:
+    branches: [main]
+    paths: ['Code.gs', 'Comptes.gs', 'AdminUi.gs', 'admin/**', 'appsscript.json', 'tools/**', 'tests/**', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploiement-apps-script
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Contrôles (interface admin à jour, syntaxe, tests)
+        run: |
+          node tools/gen-admin.js
+          git diff --exit-code AdminUi.gs || { echo "::error::AdminUi.gs n'est pas à jour : lancer node tools/gen-admin.js"; exit 1; }
+          mkdir -p /tmp/chk && for f in Code Comptes AdminUi; do cp $f.gs /tmp/chk/$f.js; node --check /tmp/chk/$f.js; done
+          node tests/test.js
+          grep -q "INSTALL = {" Comptes.gs && ! grep -Eq "adminMotDePasse: '[^']+'" Comptes.gs || { echo "::error::Des mots de passe sont écrits dans le bloc INSTALL"; exit 1; }
+
+      - name: Installer clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Connexion à Google et projet cible
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          test -n "$CLASPRC_JSON" && test -n "$SCRIPT_ID" || { echo "::error::Secrets CLASPRC_JSON et APPS_SCRIPT_ID à renseigner (voir README)"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+
+      - name: Envoyer le code dans Apps Script
+        run: clasp push --force
+
+      - name: Nouvelle version du déploiement existant (même adresse /exec)
+        env:
+          DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+        run: |
+          test -n "$DEPLOYMENT_ID" || { echo "::error::Secret APPS_SCRIPT_DEPLOYMENT_ID à renseigner"; exit 1; }
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Nettoyage des accès
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json
