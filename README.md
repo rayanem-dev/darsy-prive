@@ -55,3 +55,7 @@ Configuration, une seule fois :
 
 Attention : `CLASPRC_JSON` donne accès à Apps Script de ton compte Google. Ne le colle jamais ailleurs ; en cas de doute, révoque l'accès sur https://myaccount.google.com/permissions et refais `clasp login`.
 Le bloc `INSTALL` reste vide dans le dépôt : `installer()` se lance une fois à la main (les mots de passe ne passent jamais par GitHub).
+
+## Invitations de la famille (e-mails)
+Réglages → « Inviter ma famille » : jusqu'à 5 personnes par compte ; chaque invité reçoit un e-mail HTML avec un lien (`?invitation=CODE`), choisit son mot de passe et partage le classeur du titulaire (même abonnement). Le lien utilise `APP_URL` (propriété de script, par défaut `https://rayanem-dev.github.io/darsy/`).
+**À faire une fois** : dans l'éditeur Apps Script, exécuter `autoriserMail` (accepter l'autorisation d'envoi d'e-mails) : sans ça, les invitations échouent avec « l'e-mail n'a pas pu être envoyé ». Quota Gmail : environ 100 e-mails par jour pour un compte gratuit.

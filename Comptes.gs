@@ -17,7 +17,7 @@ const INSTALL = {
   famille: { email: '', motDePasse: '' } // facultatif : migre la famille d'origine en compte client n°1 (ses données ne bougent pas)
 };
 
-const REG_COLS = ['ID', 'Email', 'Nom', 'Sel', 'Hash', 'Role', 'Statut', 'Plan', 'Expiration', 'Prix', 'SheetID', 'AgendaID', 'EcoleID', 'Legacy', 'Note', 'CreeLe', 'DernierLogin', 'Version', 'Jeton'];
+const REG_COLS = ['ID', 'Email', 'Nom', 'Sel', 'Hash', 'Role', 'Statut', 'Plan', 'Expiration', 'Prix', 'SheetID', 'AgendaID', 'EcoleID', 'Legacy', 'Note', 'CreeLe', 'DernierLogin', 'Version', 'Jeton', 'ParentID', 'Invitation'];
 const JOURNAL_COLS = ['Date', 'Action', 'CompteID', 'Detail'];
 const MODES_INSCRIPTION = ['gratuite', 'payante', 'fermee'];
 const SESSION_JOURS = 30;
@@ -63,6 +63,8 @@ function registre_() {
       s.getRange(1, 1, s.getMaxRows(), cols.length).setNumberFormat('@');
     }
   });
+  const sc = ss.getSheetByName('Comptes'), h = sc.getRange(1, 1, 1, REG_COLS.length).getValues()[0];
+  REG_COLS.forEach((k, i) => { if (h[i] !== k) sc.getRange(1, i + 1).setValue(k).setFontWeight('bold'); }); // colonnes ajoutées plus tard
   return (REG_SS_ = ss);
 }
 function lireComptes_() {
@@ -110,8 +112,8 @@ function verifierMdpFort_(m) {
   if (m.length < 8) throw new Error('Mot de passe trop court (8 caractères minimum).');
   if (m.length > 100) throw new Error('Mot de passe trop long.');
 }
-function creerToken_(c) {
-  const payload = [c.ID, Date.now() + SESSION_JOURS * 864e5, c.Jeton || '0'].join('.');
+function creerToken_(c, jours) {
+  const payload = [c.ID, Date.now() + (jours || SESSION_JOURS) * 864e5, c.Jeton || '0'].join('.');
   return payload + '~' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret_()));
 }
 /** Retourne le compte lié au jeton, ou lève « AUTH: … » (le site renvoie alors à l'écran de connexion). */
@@ -139,26 +141,38 @@ function etatCompte_(c) {
   if (c.Expiration && String(c.Expiration).slice(0, 10) < aujourdhui_()) return 'expire';
   return 'actif';
 }
+/** Titulaire d'un compte : lui-même, ou (pour un membre invité) le compte qui l'a invité. */
+function proprio_(c) { return c.ParentID ? trouverParId_(c.ParentID) : c; }
+/** État d'un compte ; un membre invité suit l'abonnement de son titulaire. */
+function etatEffectif_(c, proprio) {
+  if (!c.ParentID) return etatCompte_(c);
+  if (c.Statut !== 'actif') return c.Statut;
+  const p = proprio || proprio_(c);
+  return p.Statut === 'supprime' ? 'supprime' : etatCompte_(p);
+}
 function messageEtat_(etat, c) {
   return {
     attente: 'Ta demande de compte est en cours de validation. Tu seras prévenu dès qu\'elle sera acceptée.',
     suspendu: 'Ton abonnement est suspendu. Contacte ton fournisseur Darsy+. Tu peux exporter tes données.',
     expire: 'Ton abonnement a expiré' + (c && c.Expiration ? ' le ' + String(c.Expiration).slice(0, 10) : '') + '. Contacte ton fournisseur Darsy+. Tu peux exporter tes données.',
     refuse: 'Ta demande de compte a été refusée.',
+    invite: 'Invitation en attente.',
+    supprime: 'Le compte principal est fermé. Contacte ton fournisseur Darsy+.',
     actif: ''
   }[etat] || '';
 }
 function vue_(c) {
   const o = {};
   REG_COLS.forEach(k => { if (k !== 'Sel' && k !== 'Hash' && k !== 'Jeton') o[k] = c[k]; });
-  o.Etat = c.Role === 'admin' ? 'actif' : etatCompte_(c);
+  o.Etat = c.Role === 'admin' ? 'actif' : etatEffectif_(c);
   return o;
 }
 
 // ---------- API publique ----------
 function modeInscription() { return { mode: modeInscription_() }; }
 
-function connexion(email, motDePasse) {
+/** `rester` : « Rester connecté » (30 jours) ; faux = session courte (1 jour). Absent (ancien site) = 30 jours. */
+function connexion(email, motDePasse, rester) {
   const cle = 'echecs_' + sha_(normEmail_(email)).slice(0, 16);
   if (Number(cache_().get(cle) || 0) >= MAX_ECHECS) throw new Error('Trop d\'essais : réessaie dans 15 minutes.');
   const c = trouverParEmail_(email);
@@ -171,7 +185,7 @@ function connexion(email, motDePasse) {
   if (!egal_(hashMdp_(c.Sel, String(motDePasse || '')), c.Hash)) throw faux();
   cache_().remove(cle);
   majCompte_(c.ID, { DernierLogin: new Date().toISOString() });
-  return { token: creerToken_(c), compte: vue_(c) };
+  return { token: creerToken_(c, rester === false ? 1 : SESSION_JOURS), compte: vue_(c) };
 }
 
 function inscrire(o) {
@@ -213,7 +227,10 @@ function creerClasseur_(nom) {
 function moi(compte) {
   const v = vue_(compte);
   v.message = messageEtat_(v.Etat, compte);
-  v.sujets = String(compte.Legacy) === '1';
+  const p = proprio_(compte);
+  v.sujets = String(p.Legacy) === '1';
+  if (compte.ParentID) { v.membre = true; v.de = p.Nom; v.Plan = p.Plan; v.Expiration = p.Expiration; v.SheetID = p.SheetID; }
+  v.invitationsMax = MAX_INVITES;
   return v;
 }
 function changerMotDePasse(compte, ancien, nouveau) {
@@ -225,8 +242,136 @@ function changerMotDePasse(compte, ancien, nouveau) {
   return { token: creerToken_(Object.assign({}, compte, { Jeton: jeton })) };
 }
 
+
+// ---------- Invitations de la famille (jusqu'à 5 personnes, même classeur) ----------
+const MAX_INVITES = 5;
+const MAX_ENVOIS_HEURE = 20;
+function appUrl_() { return props_().getProperty('APP_URL') || 'https://rayanem-dev.github.io/darsy/'; }
+function echapperHtml_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function exigerTitulaire_(c) { if (c.Role !== 'client' || c.ParentID) throw new Error('Seul le titulaire du compte peut inviter.'); }
+function membresDe_(id) { return lireComptes_().filter(c => String(c.ParentID) === String(id) && c.Statut !== 'supprime'); }
+function vueMembre_(c) { return { ID: c.ID, Email: c.Email, Nom: c.Nom || '', Statut: c.Statut === 'invite' ? 'invite' : 'actif', CreeLe: c.CreeLe }; }
+function invitations(compte) {
+  exigerTitulaire_(compte);
+  return { max: MAX_INVITES, membres: membresDe_(compte.ID).map(vueMembre_) };
+}
+const TEXTES_INVITATION = {
+  fr: { dir: 'ltr', sujet: n => n + ' t\'invite à rejoindre sa famille sur Darsy+', titre: 'Tu es invité(e) 🎉',
+    p1: n => '<b>' + n + '</b> t\'invite à rejoindre sa famille sur <b>Darsy+</b>, l\'appli qui suit les cours particuliers des enfants : séances, paiements et rappels.',
+    p2: 'Avec ton accès, tu vois les mêmes séances et les mêmes paiements, et tu peux cocher les séances faites.',
+    bouton: 'Accepter l\'invitation', aide: 'Le lien ouvre une page où tu choisis ton mot de passe.', lien: 'Si le bouton ne marche pas, copie ce lien dans ton navigateur :', pied: n => 'Si tu ne connais pas ' + n + ', ignore simplement ce message.' },
+  ar: { dir: 'rtl', sujet: n => n + ' يدعوك للانضمام إلى عائلته على Darsy+', titre: '🎉 أنت مدعو',
+    p1: n => '<b>' + n + '</b> يدعوك للانضمام إلى عائلته على <b>Darsy+</b>، التطبيق الذي يتابع الدروس الخصوصية للأطفال: الحصص والمدفوعات والتذكيرات.',
+    p2: 'بحسابك سترى نفس الحصص ونفس المدفوعات ويمكنك تأشير الحصص المنجزة.',
+    bouton: 'قبول الدعوة', aide: 'يفتح الرابط صفحة تختار فيها كلمة المرور.', lien: 'إذا لم يعمل الزر انسخ هذا الرابط في متصفحك:', pied: n => 'إذا كنت لا تعرف ' + n + ' فتجاهل هذه الرسالة.' },
+  en: { dir: 'ltr', sujet: n => n + ' invites you to join their family on Darsy+', titre: 'You are invited 🎉',
+    p1: n => '<b>' + n + '</b> invites you to join their family on <b>Darsy+</b>, the app that tracks the children\'s private lessons: lessons, payments and reminders.',
+    p2: 'With your access you see the same lessons and payments, and you can tick off completed lessons.',
+    bouton: 'Accept the invitation', aide: 'The link opens a page where you choose your password.', lien: 'If the button does not work, copy this link into your browser:', pied: n => 'If you do not know ' + n + ', simply ignore this message.' }
+};
+/** E-mail d'invitation en HTML (mise en page par tableaux, couleurs de Darsy+). */
+function emailInvitation_(proprio, lien, langue) {
+  const t = TEXTES_INVITATION[langue] || TEXTES_INVITATION.fr, nom = echapperHtml_(proprio.Nom), al = t.dir === 'rtl' ? 'right' : 'left';
+  const html = '<!DOCTYPE html><html lang="' + (TEXTES_INVITATION[langue] ? langue : 'fr') + '" dir="' + t.dir + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+    + '<body style="margin:0;padding:0;background:#f5f6fa;font-family:Arial,Helvetica,sans-serif;color:#1f2430;">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6fa;"><tr><td align="center" style="padding:18px 8px;">'
+    + '<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">'
+    + '<tr><td align="center" style="background:#3b5bdb;background-image:linear-gradient(135deg,#3b5bdb,#7048e8);padding:26px 24px;color:#ffffff;">'
+    + '<img src="' + appUrl_() + 'icon-192.png" width="64" height="64" alt="Darsy+" style="display:block;margin:0 auto 10px;border-radius:16px;border:0;">'
+    + '<div style="font-size:22px;font-weight:bold;">' + t.titre + '</div></td></tr>'
+    + '<tr><td style="padding:24px 26px 8px;font-size:15px;line-height:1.6;text-align:' + al + ';">' + t.p1(nom) + '<br><br>' + t.p2 + '</td></tr>'
+    + '<tr><td align="center" style="padding:14px 26px 6px;"><a href="' + lien + '" style="display:inline-block;background:#3b5bdb;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:12px;">' + t.bouton + '</a>'
+    + '<div style="font-size:12.5px;color:#6b7385;margin-top:10px;">' + t.aide + '</div></td></tr>'
+    + '<tr><td style="padding:16px 26px 24px;font-size:12px;line-height:1.6;color:#6b7385;text-align:' + al + ';border-top:1px solid #eceef5;">' + t.lien + '<br><a href="' + lien + '" style="color:#3b5bdb;word-break:break-all;">' + lien + '</a><br><br>' + t.pied(nom) + '</td></tr>'
+    + '</table></td></tr></table></body></html>';
+  const texte = t.p1(proprio.Nom).replace(/<[^>]+>/g, '') + '\n\n' + t.p2 + '\n\n' + t.bouton + ' : ' + lien + '\n\n' + t.pied(proprio.Nom);
+  return { sujet: t.sujet(proprio.Nom), html: html, texte: texte };
+}
+/** À lancer UNE fois depuis l'éditeur Apps Script (▶ Exécuter) : déclenche l'écran d'autorisation Google pour l'envoi d'e-mails
+ *  (invitations, notifications de demande de compte) et envoie un e-mail de test à l'administrateur. */
+function autoriserMail() {
+  const e = props_().getProperty('ADMIN_EMAIL');
+  if (!e) throw new Error('Lance d\'abord installer().');
+  MailApp.sendEmail(e, 'Darsy+ : envoi d\'e-mails autorisé', 'Les invitations de famille et les notifications peuvent maintenant partir. Quota restant aujourd\'hui : ' + MailApp.getRemainingDailyQuota());
+  return 'E-mail de test envoyé à ' + e;
+}
+function envoyerInvitation_(proprio, membre, langue) {
+  const lien = appUrl_() + '?invitation=' + membre.Invitation;
+  const m = emailInvitation_(proprio, lien, langue);
+  try {
+    MailApp.sendEmail({ to: membre.Email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Darsy+', replyTo: proprio.Email });
+  } catch (e) {
+    majCompte_(membre.ID, { Statut: 'supprime', Invitation: '' });
+    throw new Error('L\'e-mail n\'a pas pu être envoyé : ' + String((e && e.message) || e));
+  }
+}
+function inviter(compte, email, langue) {
+  exigerTitulaire_(compte);
+  if (etatCompte_(compte) !== 'actif') throw new Error('Ton abonnement doit être actif pour inviter.');
+  email = normEmail_(email);
+  if (!emailValide_(email)) throw new Error('E-mail invalide.');
+  if (email === normEmail_(compte.Email)) throw new Error('C\'est déjà ton adresse.');
+  if (trouverParEmail_(email)) throw new Error('Un compte existe déjà avec cet e-mail.');
+  if (membresDe_(compte.ID).length >= MAX_INVITES) throw new Error('Tu as atteint le maximum de ' + MAX_INVITES + ' invitations.');
+  const cle = 'env_' + compte.ID, n = Number(cache_().get(cle) || 0);
+  if (n >= MAX_ENVOIS_HEURE) throw new Error('Trop d\'invitations envoyées : réessaie plus tard.');
+  cache_().put(cle, String(n + 1), 3600);
+  const m = { ID: Utilities.getUuid().slice(0, 8), Email: email, Nom: '', Sel: '', Hash: '', Role: 'client', Statut: 'invite', Plan: 'invité', ParentID: compte.ID,
+    Invitation: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40), CreeLe: new Date().toISOString(), Jeton: '0' };
+  ajouterCompte_(m);
+  envoyerInvitation_(compte, m, langue);
+  journaliser_('invitation', compte.ID, email);
+  return invitations(compte);
+}
+function membreDe_(compte, id) {
+  exigerTitulaire_(compte);
+  const m = lireComptes_().find(x => String(x.ID) === String(id) && String(x.ParentID) === String(compte.ID) && x.Statut !== 'supprime');
+  if (!m) throw new Error('Invitation introuvable.');
+  return m;
+}
+function renvoyerInvitation(compte, id, langue) {
+  const m = membreDe_(compte, id);
+  if (m.Statut !== 'invite') throw new Error('Cette personne a déjà accepté.');
+  envoyerInvitation_(compte, m, langue);
+  journaliser_('invitation-renvoyee', compte.ID, m.Email);
+  return invitations(compte);
+}
+function retirerMembre(compte, id) {
+  const m = membreDe_(compte, id);
+  majCompte_(m.ID, { Statut: 'supprime', Invitation: '', Jeton: String(Number(m.Jeton || 0) + 1) });
+  journaliser_('membre-retire', compte.ID, m.Email);
+  return invitations(compte);
+}
+function trouverInvitation_(code) {
+  const mauvais = () => new Error('Invitation invalide ou expirée.');
+  code = String(code || '');
+  if (code.length < 20) throw mauvais();
+  const tous = lireComptes_();
+  const m = tous.find(x => x.Statut === 'invite' && x.Invitation && egal_(x.Invitation, code));
+  if (!m) throw mauvais();
+  const p = tous.find(x => String(x.ID) === String(m.ParentID));
+  if (!p || p.Statut === 'supprime') throw mauvais();
+  return { membre: m, proprio: p };
+}
+function invitationInfo(code) { const r = trouverInvitation_(code); return { email: r.membre.Email, de: r.proprio.Nom }; }
+function accepterInvitation(code, nom, motDePasse, rester) {
+  const r = trouverInvitation_(code);
+  nom = String(nom || '').trim();
+  if (nom.length < 2 || nom.length > 80) throw new Error('Nom obligatoire (2 à 80 caractères).');
+  verifierMdpFort_(motDePasse);
+  const sel = Utilities.getUuid();
+  majCompte_(r.membre.ID, { Nom: nom, Sel: sel, Hash: hashMdp_(sel, motDePasse), Statut: 'actif', Plan: 'famille', Invitation: '', DernierLogin: new Date().toISOString() });
+  const c = trouverParId_(r.membre.ID);
+  journaliser_('invitation-acceptee', r.proprio.ID, c.Email);
+  return { token: creerToken_(c, rester === false ? 1 : SESSION_JOURS), compte: vue_(c) };
+}
+
 // ---------- API administrateur ----------
-function listerComptes() { return lireComptes_().filter(c => c.Statut !== 'supprime' && c.Role === 'client').map(vue_); }
+function listerComptes() {
+  const tous = lireComptes_();
+  return tous.filter(c => c.Statut !== 'supprime' && c.Role === 'client' && !c.ParentID)
+    .map(c => Object.assign(vue_(c), { Membres: tous.filter(m => String(m.ParentID) === String(c.ID) && m.Statut !== 'supprime').length }));
+}
 
 function statistiques() {
   const cl = listerComptes();
@@ -359,9 +504,9 @@ function interfaceAdmin() {
 }
 
 // ---------- Aiguillage des appels ----------
-const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, inscrire: inscrire };
-const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1 }; // jamais de mot de passe dans une URL
-const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse };
+const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, inscrire: inscrire, invitationInfo: invitationInfo, accepterInvitation: accepterInvitation };
+const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accepterInvitation: 1 }; // jamais de mot de passe dans une URL
+const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
 const ADMIN_FNS = {
   listerComptes, statistiques, parametres, definirInscription, creerCompte, validerCompte, refuserCompte, suspendreCompte,
   reactiverCompte, prolongerCompte, modifierCompte, reinitialiserMotDePasse, supprimerCompte, journal, interfaceAdmin
@@ -383,9 +528,10 @@ function repondre_(api, args, token, viaPost) {
     const fn = API_FNS[api];
     if (!fn) throw new Error('Action API inconnue : ' + api);
     if (compte.Role !== 'client') throw new Error('AUTH: cette action est réservée aux comptes clients.');
-    const etat = etatCompte_(compte);
-    if (etat !== 'actif' && (APP_LIBRES_.indexOf(api) < 0 || !compte.SheetID)) throw new Error('LICENCE: ' + messageEtat_(etat, compte));
-    setTenant_(compte);
+    const proprio = proprio_(compte); // un membre invité travaille dans le classeur de son titulaire
+    const etat = etatEffectif_(compte, proprio);
+    if (etat !== 'actif' && (APP_LIBRES_.indexOf(api) < 0 || !proprio.SheetID)) throw new Error('LICENCE: ' + messageEtat_(etat, compte));
+    setTenant_(proprio);
     try { return json_({ ok: true, data: fn.apply(null, args) }); } finally { setTenant_(null); }
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });

@@ -26,7 +26,7 @@ function creer() {
     SpreadsheetApp: { create: () => nouveauSS(), openById: id => { if (!classeurs[id]) throw new Error('classeur inconnu ' + id); return classeurs[id]; }, flush() {} },
     DriveApp: { getFileById: id => ({ setTrashed: () => corbeille.push(id) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    MailApp: { sendEmail: (a, s, c) => mails.push({ a, s, c }) },
+    MailApp: { sendEmail: (a, s, c) => { if (a && typeof a === 'object') mails.push({ a: a.to, s: a.subject, c: a.body, html: a.htmlBody, replyTo: a.replyTo }); else mails.push({ a, s, c }); } },
     ContentService: { createTextOutput: s => ({ setMimeType() { return s; } }), MimeType: { JSON: 1 } },
     CalendarApp: { getCalendarById: () => null, getDefaultCalendar: () => ({ getEventById: () => null }) },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ create() {} }) }) }) }), getService: () => ({ getUrl: () => 'u' }) },

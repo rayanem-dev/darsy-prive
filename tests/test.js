@@ -29,6 +29,12 @@ t('API sans jeton refusée', /^AUTH/.test(A('getData', []).error));
 t('jeton falsifié refusé', /^AUTH/.test(A('getData', [], tokA.slice(0, -3) + 'abc').error));
 t('admin : pas d\'accès aux données d\'un client', /^AUTH/.test(A('getData', [], tokA).error));
 
+// --- « Rester connecté » : durée de la session ---
+const dur=tok=>{const e=Number(tok.split('~')[0].split('.')[1]);return Math.round((e-Date.now())/864e5);};
+t('rester connecté : session de 30 jours', dur(A('connexion',['admin@x.fr','admin-mot-de-passe-long',true],'',true).data.token)===30);
+t('sans « rester connecté » : session de 1 jour', dur(A('connexion',['admin@x.fr','admin-mot-de-passe-long',false],'',true).data.token)===1);
+t('ancien site (sans option) : 30 jours', dur(A('connexion',['admin@x.fr','admin-mot-de-passe-long'],'',true).data.token)===30);
+
 // --- Compte famille migré : ses données, ses sujets ---
 const rf = login('famille@x.fr', 'famille-mdp-1'); t('connexion famille', rf.ok); const tokF = rf.data.token;
 t('moi : famille voit les sujets', A('moi', [], tokF).data.sujets === true);
@@ -120,6 +126,51 @@ t('vidage de Karim n\'a pas touché la famille', A('getData', [], tokF).data.enf
 const ui = A('interfaceAdmin', [], tokA); t('interface admin servie à l\'admin', ui.ok && /ADM\.refresh/.test(ui.data.html));
 t('interface admin refusée aux clients', /^AUTH/.test(A('interfaceAdmin', [], tk).error));
 t('interface admin refusée sans session', /^AUTH/.test(A('interfaceAdmin', []).error));
+
+// --- Invitations de la famille ---
+const nbMails=()=>E2.mails.length;
+const inv1=A('inviter',['maman@x.fr','fr'],tk);
+t('invitation créée (en attente)', inv1.ok && inv1.data.membres.length===1 && inv1.data.membres[0].Statut==='invite' && inv1.data.max===5);
+const mail=E2.mails[E2.mails.length-1];
+t('e-mail HTML envoyé au bon destinataire', mail.a==='maman@x.fr' && /<table/.test(mail.html) && /Darsy\+/.test(mail.html) && /Accepter l'invitation/.test(mail.html) && mail.replyTo==='karim@x.fr');
+const code=(mail.html.match(/invitation=([a-f0-9]{40})/)||[])[1];
+t('lien d\'invitation avec code secret de 40 caractères', !!code && mail.c.includes('invitation='+code));
+t('invitation : e-mail invalide / son propre e-mail / compte existant refusés', A('inviter',['pas-un-mail'],tk).ok===false && A('inviter',['karim@x.fr'],tk).ok===false && A('inviter',['famille@x.fr'],tk).ok===false);
+t('invitation en arabe', (A('inviter',['papa@x.fr','ar'],tk), /dir="rtl"/.test(E2.mails[E2.mails.length-1].html)));
+t('invitation sans jeton refusée', /^AUTH/.test(A('inviter',['z@x.fr']).error));
+t('infos publiques de l\'invitation', A('invitationInfo',[code]).data.email==='maman@x.fr' && A('invitationInfo',[code]).data.de==='Karim');
+t('code faux refusé', /invalide/.test(A('invitationInfo',['x'.repeat(40)]).error) && /invalide/.test(A('invitationInfo',['court']).error));
+t('invité non encore inscrit : connexion impossible', login('maman@x.fr','motdepasse9').ok===false);
+t('acceptation refusée en GET (mot de passe)', A('accepterInvitation',[code,'Maman','motdepasse9'],'',false).ok===false);
+t('acceptation : mot de passe trop court refusé', A('accepterInvitation',[code,'Maman','123'],'',true).ok===false);
+const acc=A('accepterInvitation',[code,'Maman','motdepasse9',true],'',true);
+t('invitation acceptée : compte actif et jeton', acc.ok && acc.data.token && acc.data.compte.Etat==='actif');
+t('invitation à usage unique', A('invitationInfo',[code]).ok===false);
+const tm=acc.data.token;
+const mm=A('moi',[],tm).data;
+t('membre : moi indique l\'invitation', mm.membre===true && mm.de==='Karim' && mm.Plan==='gratuit');
+t('membre : voit les données du titulaire', A('getData',[],tm).data.enfants.some(e=>e.Nom==='Ali'));
+A('saveEnfant',[{Nom:'Nour'}],tm);
+t('membre : ses changements arrivent chez le titulaire', A('getData',[],tk).data.enfants.some(e=>e.Nom==='Nour'));
+t('membre : ne peut pas inviter', /titulaire/.test(A('inviter',['autre@x.fr'],tm).error));
+t('membre : se reconnecte avec son propre mot de passe', login('maman@x.fr','motdepasse9').ok);
+for (const e of ['a1@x.fr','a2@x.fr','a3@x.fr']) A('inviter',[e,'fr'],tk);
+t('maximum de 5 invitations', A('inviter',['a4@x.fr'],tk).ok===false && A('invitations',[],tk).data.membres.length===5);
+const ren=A('invitations',[],tk).data.membres.find(m=>m.Email==='a1@x.fr');
+const avant=nbMails(); t('renvoyer une invitation', A('renvoyerInvitation',[ren.ID,'en'],tk).ok && nbMails()===avant+1);
+t('renvoyer à quelqu\'un qui a déjà accepté refusé', A('renvoyerInvitation',[A('invitations',[],tk).data.membres.find(m=>m.Email==='maman@x.fr').ID],tk).ok===false);
+t('un autre titulaire ne peut pas retirer ce membre', A('retirerMembre',[ren.ID],tokF).ok===false);
+A('retirerMembre',[ren.ID],tk); t('retirer une invitation libère une place', A('invitations',[],tk).data.membres.length===4 && A('inviter',['a4@x.fr'],tk).ok);
+const idMaman=A('invitations',[],tk).data.membres.find(m=>m.Email==='maman@x.fr').ID;
+A('retirerMembre',[idMaman],tk); t('membre retiré : accès révoqué', /^AUTH/.test(A('getData',[],tm).error) && login('maman@x.fr','motdepasse9').ok===false);
+// abonnement du titulaire suspendu => les membres aussi
+const acc2=A('accepterInvitation',[(E2.mails.filter(m=>m.a==='a2@x.fr').pop().html.match(/invitation=([a-f0-9]{40})/)[1]),'Papa','motdepasse8',true],'',true);
+const tp=acc2.data.token; t('second membre actif', A('getData',[],tp).ok);
+const idK=A('listerComptes',[],tokA).data.find(c=>c.Email==='karim@x.fr');
+t('admin : les membres ne sont pas listés comme comptes, mais comptés', idK && idK.Membres>=1 && !A('listerComptes',[],tokA).data.some(c=>c.Email==='a2@x.fr'));
+A('suspendreCompte',[idK.ID],tokA); t('titulaire suspendu : le membre est bloqué aussi', /^LICENCE/.test(A('getData',[],tp).error));
+t('titulaire suspendu : le membre peut exporter', A('exporterBase',[],tp).ok);
+A('reactiverCompte',[idK.ID],tokA);
 
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
