@@ -40,8 +40,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
     <p><button class="p" onclick="creer()">Créer (classeur séparé + clé de licence)</button></p></div>
   <div class="card wrap"><b>Clients</b><table><thead><tr><th>Client</th><th>Statut</th><th>Expiration</th><th>Dernier contact</th><th>Actions</th></tr></thead><tbody id="liste"></tbody></table></div>
   <div class="card" id="fab"><b>📦 Fichiers du client</b> <span class="sub" id="fab-nom"></span>
-    <div class="g"><div><label>Code.gs de Darsy+ (URL ou fichier)</label><input id="f-code" value="https://rayanem-dev.github.io/coursup/Code.gs"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
-    <div><label>index.html de Darsy+ (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/coursup/index.html"><input id="f-indexf" type="file" accept=".html"></div>
+    <div class="g"><div><label>Code.gs de Darsy+ (fichier du dépôt darsy-prive)</label><input id="f-code" placeholder="Choisis le fichier Code.gs de darsy-prive ci-dessous"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
+    <div><label>index.html de Darsy+ (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/darsy/index.html"><input id="f-indexf" type="file" accept=".html"></div>
     <div><label>ID de l'agenda Google du client (facultatif)</label><input id="f-agenda"></div>
     <div><label>URL /exec du script déployé du client (après son 1er déploiement)</label><input id="f-url" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="enregUrl()" style="margin-top:4px">Enregistrer l'URL</button></div></div>
     <p><button class="p" onclick="fabriquer()">Télécharger Code.gs + index.html + LISEZ-MOI</button></p><div id="f-err" class="sub" style="color:var(--ko)"></div></div>
@@ -95,6 +95,7 @@ function choisir(id){SEL=CL.filter(function(x){return x.ID===id;})[0]||SEL;if(!S
 function lireSource(urlId,fileId){
   var f=$(fileId).files[0];
   if(f)return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=function(){ko(new Error('Lecture impossible'));};r.readAsText(f);});
+  if(!$(urlId).value.trim())return Promise.reject(new Error('Choisis le fichier Code.gs (depuis darsy-prive).'));
   return fetch($(urlId).value.trim()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status+' sur '+$(urlId).value);return r.text();});
 }
 function telecharger(nom,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=nom;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}

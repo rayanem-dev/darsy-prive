@@ -1,6 +1,6 @@
 # Supreme — administration de la revente de Darsy+
 
-**Dépôt privé (`coursup-prive`).** Ne jamais publier ce dossier (ni dans `lib`, ni dans `coursup`, ni en GitHub Pages).
+**Dépôt privé (`darsy-prive`).** Ne jamais publier ce dossier (ni dans `lib`, ni dans `darsy`, ni en GitHub Pages).
 
 | Fichier | Rôle | Qui le voit |
 |---|---|---|

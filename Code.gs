@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.07.3';
+const VERSION = '2026.10.08.1';
 const SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
 // dessus, au lieu du calendrier personnel de celui qui exécute le script. Comme c'est un
@@ -39,7 +39,7 @@ const TEXT_COLS = {
 
 // ===================== ICÔNES PWA =====================
 // Liens directs vers les icônes hébergées sur GitHub Pages (plus besoin de data URI).
-const ICON_BASE = 'https://rayanem-dev.github.io/coursup/';
+const ICON_BASE = 'https://rayanem-dev.github.io/darsy/';
 const ICON_192 = ICON_BASE + 'icon-192.png';
 const ICON_512 = ICON_BASE + 'icon-512.png';
 const ICON_192_MASK = ICON_BASE + 'icon-192-maskable.png';
