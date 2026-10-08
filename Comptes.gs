@@ -305,7 +305,7 @@ function envoyerInvitation_(proprio, membre, langue) {
     throw new Error('L\'e-mail n\'a pas pu être envoyé : ' + String((e && e.message) || e));
   }
 }
-function inviter(compte, email, langue) {
+function inviter(compte, email, langue, nom) {
   exigerTitulaire_(compte);
   if (etatCompte_(compte) !== 'actif') throw new Error('Ton abonnement doit être actif pour inviter.');
   email = normEmail_(email);
@@ -316,7 +316,7 @@ function inviter(compte, email, langue) {
   const cle = 'env_' + compte.ID, n = Number(cache_().get(cle) || 0);
   if (n >= MAX_ENVOIS_HEURE) throw new Error('Trop d\'invitations envoyées : réessaie plus tard.');
   cache_().put(cle, String(n + 1), 3600);
-  const m = { ID: Utilities.getUuid().slice(0, 8), Email: email, Nom: '', Sel: '', Hash: '', Role: 'client', Statut: 'invite', Plan: 'invité', ParentID: compte.ID,
+  const m = { ID: Utilities.getUuid().slice(0, 8), Email: email, Nom: String(nom || '').trim().slice(0, 80), Sel: '', Hash: '', Role: 'client', Statut: 'invite', Plan: 'invité', ParentID: compte.ID,
     Invitation: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40), CreeLe: new Date().toISOString(), Jeton: '0' };
   ajouterCompte_(m);
   envoyerInvitation_(compte, m, langue);
@@ -353,7 +353,7 @@ function trouverInvitation_(code) {
   if (!p || p.Statut === 'supprime') throw mauvais();
   return { membre: m, proprio: p };
 }
-function invitationInfo(code) { const r = trouverInvitation_(code); return { email: r.membre.Email, de: r.proprio.Nom }; }
+function invitationInfo(code) { const r = trouverInvitation_(code); return { email: r.membre.Email, de: r.proprio.Nom, nom: r.membre.Nom || '' }; }
 function accepterInvitation(code, nom, motDePasse, rester) {
   const r = trouverInvitation_(code);
   nom = String(nom || '').trim();
