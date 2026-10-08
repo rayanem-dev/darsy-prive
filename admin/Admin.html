@@ -1,0 +1,90 @@
+<style>
+.adm{max-width:1100px;margin:0 auto;padding:12px 14px 40px;--a-card:#fff;--a-br:#e3e6ef;--a-mut:#6b7385;--a-pri:#3b5bdb;--a-ok:#2b8a3e;--a-warn:#e67700;--a-ko:#c92a2a;--a-bg:#f5f6fa;--a-tx:#1f2430}
+@media(prefers-color-scheme:dark){.adm{--a-card:#1c1f28;--a-br:#2b2f3b;--a-mut:#98a0b3;--a-pri:#748ffc;--a-ok:#69db7c;--a-warn:#ffa94d;--a-ko:#ff8787;--a-bg:#12141a;--a-tx:#e8eaf0}}
+.adm,.adm *{box-sizing:border-box}.adm{color:var(--a-tx)}
+.adm h2{font-size:17px;margin:18px 0 8px}.adm .sub{color:var(--a-mut);font-size:13px}
+.adm .card{background:var(--a-card);border:1px solid var(--a-br);border-radius:12px;padding:14px;margin:10px 0}
+.adm .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}.adm .kpi{background:var(--a-card);border:1px solid var(--a-br);border-radius:12px;padding:10px 12px}.adm .kpi b{display:block;font-size:22px}
+.adm input,.adm select{width:100%;padding:8px;border:1px solid var(--a-br);border-radius:8px;background:var(--a-bg);color:var(--a-tx);font:inherit}
+.adm label{display:block;font-size:12px;color:var(--a-mut);margin:8px 0 2px}.adm .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.adm button{border:1px solid var(--a-br);background:var(--a-card);color:var(--a-tx);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}.adm button.p{background:var(--a-pri);border-color:var(--a-pri);color:#fff}.adm button.d{color:var(--a-ko)}
+.adm table{width:100%;border-collapse:collapse}.adm th,.adm td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--a-br);vertical-align:top;font-size:14px}.adm th{font-size:12px;color:var(--a-mut)}
+.adm .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid currentColor}.adm .actif{color:var(--a-ok)}.adm .suspendu,.adm .expire,.adm .refuse{color:var(--a-ko)}.adm .attente{color:var(--a-warn)}
+.adm .acts{display:flex;flex-wrap:wrap;gap:4px}.adm .wrap{overflow-x:auto}.adm .req{border-left:4px solid var(--a-warn)}
+.adm .row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.adm .row>div{flex:1;min-width:110px}
+</style>
+<div class="adm" id="adm">
+  <h2 style="margin-top:6px">👑 Administration</h2>
+  <div class="kpis" id="adm-kpis"></div>
+  <div class="card"><b>Inscription des nouveaux venus</b>
+    <div class="sub">Gratuite : le compte et son fichier sont créés tout seuls. Payante : la demande attend ta validation. Fermée : personne ne peut s'inscrire.</div>
+    <div class="row" style="margin-top:6px"><div style="max-width:260px"><select id="adm-mode"><option value="gratuite">Gratuite (création automatique)</option><option value="payante">Payante (je valide chaque demande)</option><option value="fermee">Fermée</option></select></div><div style="flex:0"><button class="p" onclick="ADM.mode()">Enregistrer</button></div></div></div>
+  <div id="adm-attente"></div>
+  <div class="card"><b>➕ Nouveau compte</b>
+    <div class="g"><div><label>Nom</label><input id="n-nom"></div><div><label>E-mail</label><input id="n-email" type="email"></div>
+    <div><label>Prix / mois (DA)</label><input id="n-prix" type="number" min="0"></div><div><label>Expiration</label><input id="n-exp" type="date"></div>
+    <div><label>Mot de passe (vide = généré)</label><input id="n-mdp"></div></div>
+    <p><button class="p" onclick="ADM.creer()">Créer le compte et son fichier</button></p></div>
+  <div class="card wrap"><b>Comptes</b>
+    <table><thead><tr><th>Compte</th><th>Statut</th><th>Expiration</th><th>Dernière connexion</th><th>Actions</th></tr></thead><tbody id="adm-liste"></tbody></table></div>
+  <div class="card"><b>Journal</b><div class="sub" id="adm-jr"></div></div>
+</div>
+<script>
+var ADM=(function(){
+  var $=function(i){return document.getElementById(i);};
+  var CL=[];
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function A(fn){return DARSY.api(fn,[].slice.call(arguments,1));}
+  function msg(e){alert(e.message||e);}
+  function find(id){return CL.filter(function(c){return c.ID===id;})[0];}
+  function refresh(){
+    return Promise.all([A('statistiques'),A('listerComptes'),A('journal',30),A('parametres')]).then(function(r){
+      var s=r[0];CL=r[1];$('adm-mode').value=r[3].inscription;
+      $('adm-kpis').innerHTML=[['Comptes',s.total],['Actifs',s.actifs],['En attente',s.attente],['Suspendus',s.suspendus],['Expirés',s.expires],['Expirent < 30 j',s.expirentBientot],['Revenu / mois',(s.revenuMensuel||0).toLocaleString('fr-FR')+' DA']].map(function(k){return '<div class="kpi"><span class="sub">'+k[0]+'</span><b>'+esc(k[1])+'</b></div>';}).join('');
+      var att=CL.filter(function(c){return c.Etat==='attente';});
+      $('adm-attente').innerHTML=att.length?'<h2>📥 Demandes à valider ('+att.length+')</h2>'+att.map(function(c){
+        return '<div class="card req"><b>'+esc(c.Nom)+'</b> <span class="sub">'+esc(c.Email)+' · demandé le '+esc(String(c.CreeLe).slice(0,10))+'</span>'
+          +'<div class="row" style="margin-top:6px"><div><label>Durée (mois, 0 = sans fin)</label><input id="v-m-'+esc(c.ID)+'" type="number" min="0" value="12"></div><div><label>Prix / mois (DA)</label><input id="v-p-'+esc(c.ID)+'" type="number" min="0" value="0"></div>'
+          +'<div style="flex:0"><button class="p" onclick="ADM.valider(\''+esc(c.ID)+'\')">Valider</button></div><div style="flex:0"><button class="d" onclick="ADM.refuser(\''+esc(c.ID)+'\')">Refuser</button></div></div></div>';}).join(''):'';
+      var gere=CL.filter(function(c){return c.Etat!=='attente';});
+      $('adm-liste').innerHTML=gere.length?gere.map(function(c){
+        var id=esc(c.ID);
+        return '<tr><td><b>'+esc(c.Nom)+'</b><div class="sub">'+esc(c.Email)+' · '+esc(c.Plan)+' · '+(Number(c.Prix)||0)+' DA'+(c.Legacy?' · compte d\'origine':'')+(c.Note?'<br>'+esc(c.Note):'')+'</div></td>'
+          +'<td><span class="pill '+esc(c.Etat)+'">'+esc(c.Etat)+'</span></td><td>'+esc(String(c.Expiration||'—').slice(0,10))+'</td>'
+          +'<td class="sub">'+esc(String(c.DernierLogin||'jamais').slice(0,16).replace('T',' '))+'</td>'
+          +'<td class="acts"><button onclick="ADM.prolonger(\''+id+'\',1)">+1 mois</button><button onclick="ADM.prolonger(\''+id+'\',12)">+12</button>'
+          +(c.Statut==='actif'?'<button onclick="ADM.simple(\'suspendreCompte\',\''+id+'\')">Suspendre</button>':'<button onclick="ADM.simple(\'reactiverCompte\',\''+id+'\')">Réactiver</button>')
+          +'<button onclick="ADM.modifier(\''+id+'\')">✏️</button><button onclick="ADM.mdp(\''+id+'\')">🔑</button><button class="d" onclick="ADM.suppr(\''+id+'\')">🗑</button></td></tr>';}).join(''):'<tr><td colspan="5" class="sub">Aucun compte.</td></tr>';
+      $('adm-jr').innerHTML=r[2].map(function(j){return esc(String(j.Date).slice(0,16).replace('T',' '))+' — '+esc(j.Action)+' '+esc(j.Detail);}).join('<br>')||'—';
+    }).catch(msg);
+  }
+  return {
+    refresh:refresh,
+    mode:function(){A('definirInscription',$('adm-mode').value).then(function(){alert('Mode d\'inscription enregistré.');refresh();},msg);},
+    creer:function(){
+      A('creerCompte',{Nom:$('n-nom').value,Email:$('n-email').value,Prix:$('n-prix').value,Expiration:$('n-exp').value,MotDePasse:$('n-mdp').value.trim(),Plan:'payant'}).then(function(r){
+        ['n-nom','n-email','n-prix','n-exp','n-mdp'].forEach(function(i){$(i).value='';});
+        alert('Compte créé : '+r.compte.Email+(r.motDePasse?'\n\nMot de passe temporaire (à transmettre) :\n'+r.motDePasse:''));refresh();},msg);
+    },
+    valider:function(id){A('validerCompte',id,$('v-m-'+id).value,$('v-p-'+id).value).then(refresh,msg);},
+    refuser:function(id){if(confirm('Refuser cette demande ?'))A('refuserCompte',id).then(refresh,msg);},
+    prolonger:function(id,n){A('prolongerCompte',id,n).then(refresh,msg);},
+    simple:function(fn,id){A(fn,id).then(refresh,msg);},
+    modifier:function(id){
+      var c=find(id);if(!c)return;
+      var prix=prompt('Prix / mois (DA) :',c.Prix);if(prix===null)return;
+      var exp=prompt('Expiration (AAAA-MM-JJ, vide = aucune) :',String(c.Expiration||'').slice(0,10));if(exp===null)return;
+      var ag=prompt('ID de l\'agenda Google (rappels, facultatif) :',c.AgendaID||'');if(ag===null)return;
+      var note=prompt('Note :',c.Note||'');if(note===null)return;
+      A('modifierCompte',id,{Prix:prix,Expiration:exp,AgendaID:ag,Note:note}).then(refresh,msg);
+    },
+    mdp:function(id){if(confirm('Générer un nouveau mot de passe temporaire ? L\'ancien cessera de fonctionner.'))A('reinitialiserMotDePasse',id).then(function(r){alert('Nouveau mot de passe temporaire (à transmettre) :\n'+r.motDePasse);refresh();},msg);},
+    suppr:function(id){
+      var c=find(id);if(!c)return;
+      if(prompt('Pour fermer « '+c.Nom+' », tape son nom exact :')!==c.Nom)return;
+      A('supprimerCompte',id,confirm('Mettre aussi son fichier à la corbeille Drive ? (OK = oui, Annuler = le conserver)')).then(refresh,msg);
+    }
+  };
+})();
+ADM.refresh();
+</script>

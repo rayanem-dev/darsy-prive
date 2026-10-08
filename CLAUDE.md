@@ -1,10 +1,11 @@
-# Darsy+ — dépôt PRIVÉ
+# Darsy+ — dépôt PRIVÉ (serveur et administration)
 
-Ce dépôt est **privé** : il contient tout ce que les clients ne doivent jamais voir. Le HTML public est dans `rayanem-dev/darsy` (GitHub Pages).
+Ce dépôt est **privé** : il contient tout ce que les clients ne doivent jamais voir. L'interface publique est dans `rayanem-dev/darsy` (GitHub Pages).
 
-- **`Code.gs`** : copie du script Apps Script de Darsy+ (source de vérité, plus dans le dépôt public). Le propriétaire le colle lui-même dans Apps Script : penser à le rappeler quand il change.
-- **`supreme/`** : administration de la revente (back-office `supreme.gs`, tableau de bord, générateur de fichiers clients, contrôle de licence, tests : `node supreme/tests/test.js`).
-- Ne jamais copier `Code.gs` ni `supreme/` dans un dépôt public ni dans GitHub Pages.
+- **`Code.gs`** (application) + **`Comptes.gs`** (comptes, licences, admin) + **`AdminUi.gs`** (généré par `node tools/gen-admin.js` depuis `admin/Admin.html`). Un seul serveur Apps Script pour tous les clients ; chaque compte a son classeur. Le propriétaire colle lui-même les fichiers dans Apps Script : penser à le rappeler quand ils changent.
+- Ne jamais copier ces fichiers dans un dépôt public ni dans GitHub Pages.
+- **Tests** : `node tests/test.js` avant chaque livraison (comptes, isolation entre clients, licences, sauvegarde).
 - **Versions** : à chaque livraison, `VERSION` (`Code.gs`) = `APP_VERSION` (`index.html` du dépôt public) = `AAAA.MM.JJ.n`.
 - **Langue** : répondre et écrire les commits en français. Livraison : pousser et fusionner directement dans `main` (autorisation permanente).
 - Les autres habitudes du projet (vocabulaire session/séance, dépenses, tarif libre, semaine commençant le dimanche, `MIN_SERVER`) sont dans `CLAUDE.md` de `rayanem-dev/darsy`.
+- Règle de sécurité : toute nouvelle action API de l'appli passe par `API_FNS` (compte client authentifié, classeur du compte) ; une action d'administration va dans `ADMIN_FNS` ; rien ne doit lire le Drive ou l'agenda du propriétaire sans passer par le contexte du compte (`CTX`).

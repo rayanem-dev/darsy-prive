@@ -8,14 +8,15 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.08.1';
-const SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
+const VERSION = '2026.10.09.1';
+// Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
+const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
 // dessus, au lieu du calendrier personnel de celui qui exécute le script. Comme c'est un
 // agenda partagé unique (pas des copies individuelles par invité), tout le monde le voit
 // sans avoir à accepter d'invitation, et les rappels programmés s'appliquent par défaut
 // pour tous les abonnés (sauf si l'un d'eux les a personnellement désactivés).
-const FAMILLE_CAL_ID = 'family07166730596940913601@group.calendar.google.com';
+const LEGACY_CAL_ID = 'family07166730596940913601@group.calendar.google.com';
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const SHEETS = {
   Enfants:    ['ID', 'Nom', 'Photo', 'Email'],
@@ -80,7 +81,7 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify(manifest))
       .setMimeType(ContentService.MimeType.JSON);
   }
-  if (p.api) return handleApi_(p.api, p.args ? JSON.parse(p.args) : []);
+  if (p.api) return repondre_(p.api, p.args ? JSON.parse(p.args) : [], p.t, false);
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Darsy+')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -96,7 +97,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    return handleApi_(body.api, body.args || []);
+    return repondre_(body.api, body.args || [], body.t, true);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String((err && err.message) || err) }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -119,43 +120,49 @@ const API_FNS = {
   exporterBase, importerBase, viderBase
 };
 
-/** Réglages simples (emails parents + préférences de rappel), stockés hors feuille de calcul. */
+/** Réglages du compte (emails parents + préférences de rappel), stockés dans l'onglet Config du classeur du compte.
+ *  Pour le compte d'origine (Legacy), les anciens réglages du script servent de valeurs de départ. */
+const CONFIG_CLES_ = { emailPere: 'emailPere', emailMere: 'emailMere', veille: 'rappelVeille', matin: 'rappelMatin', uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole', rappelFin: 'rappelFin', alertePaiement: 'alertePaiement' };
+function configBrute_() {
+  const m = {};
+  read_('Config').forEach(r => { m[r.Cle] = String(r.Valeur); });
+  if (CTX && CTX.legacy) {
+    const p = PropertiesService.getScriptProperties();
+    Object.keys(CONFIG_CLES_).forEach(k => { const c = CONFIG_CLES_[k]; if (m[c] === undefined && p.getProperty(c) !== null) m[c] = p.getProperty(c); });
+  }
+  return m;
+}
 function getConfig() {
-  const p = PropertiesService.getScriptProperties();
+  const m = configBrute_();
   return {
-    emailPere: p.getProperty('emailPere') || '',
-    emailMere: p.getProperty('emailMere') || '',
-    veille: p.getProperty('rappelVeille') === '1',
-    matin: p.getProperty('rappelMatin') === '1',
-    uneHeure: p.getProperty('rappel1h') === '1',
+    emailPere: m.emailPere || '',
+    emailMere: m.emailMere || '',
+    veille: m.rappelVeille === '1',
+    matin: m.rappelMatin === '1',
+    uneHeure: m.rappel1h === '1',
     // Lycée : deux réglages INDÉPENDANTS, tous les deux désactivés par défaut.
     // - ecoleAgenda : ajoute (ou non) les cours du lycée à l'agenda. Si désactivé (par défaut),
     //   RIEN n'est créé dans Google Agenda pour le lycée — aucun événement du tout.
     // - ecoleAlerte : si (et seulement si) ecoleAgenda est activé, ajoute en plus un rappel
-    //   (veille / matin, comme pour les cours particuliers) sur ces événements. Sans effet si
-    //   ecoleAgenda est désactivé.
-    // Dans les deux cas, seul l'enfant concerné est invité : les parents ne sont jamais
-    // invités sur les événements du lycée.
-    ecoleAgenda: p.getProperty('ecoleAgenda') === '1',
-    ecoleAlerte: p.getProperty('rappelEcole') === '1',
-    // Rappel de fin de cours particulier ("récupération des enfants"), 30 min avant la
-    // fin de la séance. Activé par défaut. Sans effet sur le lycée.
-    rappelFin: p.getProperty('rappelFin') !== '0',
+    //   (veille / matin, comme pour les cours particuliers) sur ces événements.
+    ecoleAgenda: m.ecoleAgenda === '1',
+    ecoleAlerte: m.rappelEcole === '1',
+    // Rappel de fin de cours particulier ("récupération des enfants"), 30 min avant la fin. Activé par défaut.
+    rappelFin: m.rappelFin !== '0',
     // Alerte de paiement dans l'agenda (tous les cours payants) : activée par défaut.
-    alertePaiement: p.getProperty('alertePaiement') !== '0'
+    alertePaiement: m.alertePaiement !== '0'
   };
 }
+function ecrireConfig_(cle, valeur) {
+  if (read_('Config').some(r => String(r.Cle) === cle)) update_('Config', cle, { Valeur: valeur });
+  else append_('Config', { Cle: cle, Valeur: valeur });
+}
 function saveConfig(o) {
-  const p = PropertiesService.getScriptProperties();
-  if (o.emailPere !== undefined) p.setProperty('emailPere', String(o.emailPere || '').trim());
-  if (o.emailMere !== undefined) p.setProperty('emailMere', String(o.emailMere || '').trim());
-  if (o.veille !== undefined) p.setProperty('rappelVeille', o.veille ? '1' : '0');
-  if (o.matin !== undefined) p.setProperty('rappelMatin', o.matin ? '1' : '0');
-  if (o.uneHeure !== undefined) p.setProperty('rappel1h', o.uneHeure ? '1' : '0');
-  if (o.ecoleAgenda !== undefined) p.setProperty('ecoleAgenda', o.ecoleAgenda ? '1' : '0');
-  if (o.ecoleAlerte !== undefined) p.setProperty('rappelEcole', o.ecoleAlerte ? '1' : '0');
-  if (o.rappelFin !== undefined) p.setProperty('rappelFin', o.rappelFin ? '1' : '0');
-  if (o.alertePaiement !== undefined) p.setProperty('alertePaiement', o.alertePaiement ? '1' : '0');
+  if (o.emailPere !== undefined) ecrireConfig_('emailPere', String(o.emailPere || '').trim());
+  if (o.emailMere !== undefined) ecrireConfig_('emailMere', String(o.emailMere || '').trim());
+  ['veille', 'matin', 'uneHeure', 'ecoleAgenda', 'ecoleAlerte', 'rappelFin', 'alertePaiement'].forEach(k => {
+    if (o[k] !== undefined) ecrireConfig_(CONFIG_CLES_[k], o[k] ? '1' : '0');
+  });
   return getData();
 }
 
@@ -206,8 +213,8 @@ function importEcoleDepuisLycee(enfantId) {
   return getData();
 }
 
-/** Feuille Google Sheets contenant l'emploi du temps du lycée (lecture seule, gratuit — pas de prix/paiement ici). */
-const ECOLE_SS_ID = '1d20ktpN59JTpQZ1014cPrkzTeQJyGNbJb5i_AIsn-Lg';
+/** Feuille Google Sheets contenant l'emploi du temps du lycée (lecture seule). Propre à chaque compte (champ EcoleID) ; absent pour la plupart des clients. */
+const LEGACY_ECOLE_ID = '1d20ktpN59JTpQZ1014cPrkzTeQJyGNbJb5i_AIsn-Lg';
 
 /**
  * Lit et parse l'emploi du temps du lycée (une grille Jour × créneaux horaires,
@@ -216,7 +223,8 @@ const ECOLE_SS_ID = '1d20ktpN59JTpQZ1014cPrkzTeQJyGNbJb5i_AIsn-Lg';
  * ajoutés dans le même classeur, un par enfant par exemple.
  */
 function getEcole() {
-  const ss = SpreadsheetApp.openById(ECOLE_SS_ID);
+  if (!CTX || !CTX.ecoleId) throw new Error("Aucun emploi du temps de lycée n'est configuré pour ce compte.");
+  const ss = SpreadsheetApp.openById(CTX.ecoleId);
   const out = [];
   ss.getSheets().forEach(sheet => {
     const values = sheet.getDataRange().getDisplayValues();
@@ -259,18 +267,7 @@ function getEcole() {
   return out;
 }
 
-function handleApi_(fnName, args) {
-  var out;
-  try {
-    const fn = API_FNS[fnName];
-    if (!fn) throw new Error('Action API inconnue : ' + fnName);
-    out = { ok: true, data: fn.apply(null, args || []) };
-  } catch (err) {
-    out = { ok: false, error: String((err && err.message) || err) };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+// handleApi_ → repondre_ (voir Comptes.gs : authentification, licence, compte client).
 
 const PHOTO_FOLDER_NAME = 'Photos — Cours particuliers';
 /**
@@ -354,9 +351,19 @@ function id_() { return Utilities.getUuid().slice(0, 8); }
  * Toute écriture passe par append_/update_/delete_/deleteWhere_ (ou appelle inval_).
  */
 let SS_ = null;
+let CTX = null; // compte client courant : { ssId, calId, ecoleId, legacy } (fixé par setTenant_ avant toute action)
 const SHEET_CACHE_ = {};
 const READ_CACHE_ = {};
-function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(SS_ID)); }
+function setTenant_(c) {
+  CTX = c ? { ssId: c.SheetID, calId: c.AgendaID || '', ecoleId: c.EcoleID || '', legacy: String(c.Legacy) === '1' } : null;
+  SS_ = null;
+  Object.keys(SHEET_CACHE_).forEach(k => delete SHEET_CACHE_[k]);
+  Object.keys(READ_CACHE_).forEach(k => delete READ_CACHE_[k]);
+}
+function ss_() {
+  if (!CTX || !CTX.ssId) throw new Error('AUTH: aucun compte actif.');
+  return SS_ || (SS_ = SpreadsheetApp.openById(CTX.ssId));
+}
 function inval_(name) { delete READ_CACHE_[name]; }
 
 function sh_(name) {
@@ -559,13 +566,7 @@ function ensureCyclesVerrou_() {
 }
 
 function getData() {
-  const existed = !!ss_().getSheetByName('Enfants');
-  let enfants = read_('Enfants');
-  if (!existed && !enfants.length) {
-    append_('Enfants', { ID: id_(), Nom: 'Jawad' });
-    append_('Enfants', { ID: id_(), Nom: 'Leila' });
-    enfants = read_('Enfants');
-  }
+  const enfants = read_('Enfants');
   ensureCyclesVerrou_();
   return {
     enfants: enfants,
@@ -834,8 +835,20 @@ const SUJET_ROOT_ID = '1pGH1yb-KfAe83wlCUqxJh6Vj8c9RtkWu';
  * Liste le contenu (sous-dossiers + fichiers) d'un dossier Drive.
  * Appelé depuis le client pour naviguer dans l'onglet "Sujets".
  */
+function dansDossier_(folder, racineId) {
+  let f = folder;
+  for (let i = 0; i < 12 && f; i++) {
+    if (f.getId() === racineId) return true;
+    const it = f.getParents();
+    f = it.hasNext() ? it.next() : null;
+  }
+  return false;
+}
 function listDrive(folderId) {
+  // Réservé au compte d'origine, et uniquement DANS le dossier des sujets : jamais le reste du Drive du propriétaire.
+  if (!CTX || !CTX.legacy) throw new Error("Les sujets ne sont pas disponibles pour ce compte.");
   const folder = DriveApp.getFolderById(folderId || SUJET_ROOT_ID);
+  if (!dansDossier_(folder, SUJET_ROOT_ID)) throw new Error('Dossier non autorisé.');
   const tz = Session.getScriptTimeZone();
   const out = { id: folder.getId(), name: folder.getName(), folders: [], files: [] };
 
@@ -878,8 +891,9 @@ function listDrive(folderId) {
 /** L'agenda partagé "Famille" où sont créés tous les événements. Le compte qui exécute
  *  le script doit y avoir un accès "Apporter des modifications et gérer le partage". */
 function familleCal_() {
-  const cal = CalendarApp.getCalendarById(FAMILLE_CAL_ID);
-  if (!cal) throw new Error('Agenda "Famille" introuvable ou inaccessible (vérifie le partage et l\'ID : ' + FAMILLE_CAL_ID + ').');
+  if (!CTX || !CTX.calId) throw new Error("Les rappels Google Agenda ne sont pas encore activés pour ce compte.");
+  const cal = CalendarApp.getCalendarById(CTX.calId);
+  if (!cal) throw new Error('Agenda "Famille" introuvable ou inaccessible (vérifie le partage et l\'ID : ' + CTX.calId + ').');
   return cal;
 }
 
@@ -1201,7 +1215,10 @@ function syncToutVersAgenda_(cfg, deadline) {
  * si tout n'a pas pu être fait, "more" indique qu'il faut relancer (l'appli le fait
  * automatiquement en boucle depuis le bouton "Synchroniser").
  */
-function syncCalendrier() { return avecVerrou_(syncCalendrierInterne_); }
+function syncCalendrier() {
+  if (!CTX) return syncQuotidien(); // ancien déclencheur sans compte : on synchronise tous les comptes
+  return avecVerrou_(syncCalendrierInterne_);
+}
 function syncCalendrierInterne_() {
   const cfg = getConfig();
   if (!cfg.veille && !cfg.matin && !cfg.uneHeure && !cfg.ecoleAgenda && !cfg.alertePaiement) return { n: 0, more: false };
@@ -1278,7 +1295,7 @@ function testAlerte() {
  */
 function installerDeclencheurs() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('syncCalendrier').timeBased().everyDays(1).atHour(6).create();
+  ScriptApp.newTrigger('syncQuotidien').timeBased().everyDays(1).atHour(6).create();
 }
 
 /**
