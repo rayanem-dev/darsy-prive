@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 const {creer}=require('../tests/harness.js');
-const DARSY=process.env.DARSY_DIR||'/home/user/darsy'; const OUT=DARSY+'/aide/'; // usage : DARSY_DIR=../darsy S=/tmp node tools/captures-aide.js
+const DARSY=process.env.DARSY_DIR||'/home/user/darsy'; const L=process.env.L||'fr'; const OUT=DARSY+'/aide/'+(L==='fr'?'':L+'/'); require('fs').mkdirSync(OUT,{recursive:true}); // usage : DARSY_DIR=../darsy S=/tmp node tools/captures-aide.js
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const DOW=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
 const hoy=new Date();const today=iso(hoy);
@@ -31,7 +31,7 @@ const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 await pg.route('**/exec**',async r=>{const q=r.request();const u=new URL(q.url());const api=u.searchParams.get('api')||JSON.parse(q.postData()||'{}').api;
  const res=['modeInscription','moi'].includes(api)?{ok:false,error:'Action API inconnue : '+api}:{ok:true,data:donnees()};
  await r.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify(res)});});
-await pg.addInitScript(()=>{try{localStorage.setItem('cours_install_dismissed_at',String(Date.now()));}catch(e){}});
+await pg.addInitScript(l=>{try{localStorage.setItem('cours_install_dismissed_at',String(Date.now()));localStorage.setItem('darsy-lang',l);}catch(e){}},L);
 await pg.goto('file://'+DARSY+'/index.html');await pg.waitForSelector('#tabs button');await pg.waitForTimeout(500);
 await pg.evaluate(()=>{tab='home';render();});await pg.waitForTimeout(400);await shot(pg,'03-accueil');
 await pg.evaluate(()=>{tab='seances';render();});await pg.waitForTimeout(300);await shot(pg,'04-seances');
@@ -52,11 +52,12 @@ const adm=E.appel('connexion',['admin@exemple.fr','admin-mot-de-passe-long'],'',
 E.appel('definirInscription',['payante'],adm);
 ['Famille Benali|benali@exemple.fr|3000','Famille Haddad|haddad@exemple.fr|2500','Famille Meziane|meziane@exemple.fr|4000'].forEach(x=>{const [n,e,p]=x.split('|');t0(e,n);const id=E.appel('listerComptes',[],adm).data.find(c=>c.Email===e).ID;E.appel('validerCompte',[id,12,Number(p)],adm);});
 t0('amine@exemple.fr','Famille Amine');t0('khelifi@exemple.fr','Famille Khelifi');
-const c2=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:1.5});await c2.route('**/version.json*',r=>r.fulfill({status:200,contentType:'application/json',body:'{"version":"2026.10.10.1"}'}));const p2=await c2.newPage();
+const c2=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:1.5});await c2.addInitScript(l=>{try{localStorage.setItem('darsy-lang',l);}catch(e){}},L);await c2.route('**/version.json*',r=>r.fulfill({status:200,contentType:'application/json',body:'{"version":"2026.10.10.1"}'}));const p2=await c2.newPage();
 await p2.route('**/exec**',async r=>{const q=r.request();let api,args,tok,post=false;if(q.method()==='POST'){const j=JSON.parse(q.postData());api=j.api;args=j.args;tok=j.t;post=true;}else{const u=new URL(q.url());api=u.searchParams.get('api');args=JSON.parse(u.searchParams.get('args')||'[]');tok=u.searchParams.get('t');}
  await r.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify(E.appel(api,args,tok,post))});});
 await p2.goto('file://'+DARSY+'/index.html');await p2.waitForSelector('#l-email');await p2.waitForTimeout(300);await shot(p2,'01-connexion');
 await p2.close();
+if(L==='fr'){
 const c3=await b.newContext({viewport:{width:760,height:900},deviceScaleFactor:1});const p3=await c3.newPage();
 await p3.route('**/exec**',async r=>{const q=r.request();let api,args,tok,post=false;if(q.method()==='POST'){const j=JSON.parse(q.postData());api=j.api;args=j.args;tok=j.t;post=true;}else{const u=new URL(q.url());api=u.searchParams.get('api');args=JSON.parse(u.searchParams.get('args')||'[]');tok=u.searchParams.get('t');}
  await r.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify(E.appel(api,args,tok,post))});});
@@ -66,4 +67,5 @@ await p3.waitForSelector('text=Demandes à valider');await p3.waitForTimeout(500
 await p3.screenshot({path:OUT+'10-admin.jpg',type:'jpeg',quality:72,clip:{x:0,y:60,width:760,height:700}});
 const req=await p3.$('.req');await req.scrollIntoViewIfNeeded();const bb=await req.boundingBox();
 await p3.screenshot({path:OUT+'11-demande.jpg',type:'jpeg',quality:72,clip:{x:Math.max(bb.x-10,0),y:bb.y-50,width:Math.min(760,bb.width+20),height:bb.height*2+90}});
+}
 console.log('erreurs JS:',errs);await b.close();})();
