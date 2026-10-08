@@ -34,7 +34,7 @@ const rf = login('famille@x.fr', 'famille-mdp-1'); t('connexion famille', rf.ok)
 t('moi : famille voit les sujets', A('moi', [], tokF).data.sujets === true);
 const g = A('getData', [], tokF); t('getData famille (classeur d\'origine)', g.ok && Array.isArray(g.data.enfants) && g.data.enfants.length === 0);
 t('aucun enfant par défaut injecté', g.data.enfants.length === 0);
-A('saveEnfant', [{ Nom: 'Jawad' }], tokF);
+A('saveEnfant', [{ Nom: 'Yanis' }], tokF);
 t('famille : enfant enregistré', A('getData', [], tokF).data.enfants.length === 1);
 t('famille : réglages dans sa feuille Config', A('saveConfig', [{ emailPere: 'p@x.fr', veille: true }], tokF).data.config.emailPere === 'p@x.fr');
 
@@ -66,7 +66,7 @@ t('Sara ne voit pas les sujets', A('moi', [], tokS).data.sujets === false && /pa
 A('saveEnfant', [{ Nom: 'Yasmine' }], tokS);
 const dS = A('getData', [], tokS).data, dF = A('getData', [], tokF).data;
 t('isolation : Sara ne voit que son enfant', dS.enfants.length === 1 && dS.enfants[0].Nom === 'Yasmine');
-t('isolation : la famille ne voit pas Yasmine', dF.enfants.length === 1 && dF.enfants[0].Nom === 'Jawad');
+t('isolation : la famille ne voit pas Yasmine', dF.enfants.length === 1 && dF.enfants[0].Nom === 'Yanis');
 t('isolation : réglages séparés', dS.config.emailPere === '' && dF.config.emailPere === 'p@x.fr');
 const exp = A('exporterBase', [], tokS).data; t('export Sara = ses données seulement', exp.tables.Enfants.length === 1 && exp.tables.Enfants[0].Nom === 'Yasmine');
 

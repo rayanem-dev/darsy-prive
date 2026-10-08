@@ -5,7 +5,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const DOW=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
 const hoy=new Date();const today=iso(hoy);
 function donnees(){
-  const enfants=[{ID:'e1',Nom:'Jawad',Photo:'',Email:''},{ID:'e2',Nom:'Leila',Photo:'',Email:''}];
+  const enfants=[{ID:'e1',Nom:'Yanis',Photo:'',Email:''},{ID:'e2',Nom:'Lina',Photo:'',Email:''}];
   const cours=[
    {ID:'c1',EnfantID:'e1',Matiere:'Maths',Prof:'M. Karim',PrixMois:4800,SeancesMois:8,Jours:'Dim,Mar',Heure:'16:00-17:30',Lieu:'Chez le prof'},
    {ID:'c2',EnfantID:'e1',Matiere:'Physique',Prof:'Mme Sara',PrixMois:6000,SeancesMois:8,Jours:'Lun,Mer',Heure:'17:30-19:00',Lieu:''},

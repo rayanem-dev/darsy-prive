@@ -9,3 +9,4 @@ Ce dépôt est **privé** : il contient tout ce que les clients ne doivent jamai
 - **Langue** : répondre et écrire les commits en français. Livraison : pousser et fusionner directement dans `main` (autorisation permanente).
 - Les autres habitudes du projet (vocabulaire session/séance, dépenses, tarif libre, semaine commençant le dimanche, `MIN_SERVER`) sont dans `CLAUDE.md` de `rayanem-dev/darsy`.
 - Règle de sécurité : toute nouvelle action API de l'appli passe par `API_FNS` (compte client authentifié, classeur du compte) ; une action d'administration va dans `ADMIN_FNS` ; rien ne doit lire le Drive ou l'agenda du propriétaire sans passer par le contexte du compte (`CTX`).
+- **Données personnelles** : jamais de vrais prénoms, e-mails ou photos dans les tests, captures de l'aide ou documents (noms fictifs : Yanis, Lina, familles Benali, Haddad…). Les captures de l'aide du dépôt public se régénèrent avec `tools/captures-aide.js` (`L=fr|ar|en`).
