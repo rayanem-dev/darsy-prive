@@ -42,6 +42,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
   <div class="card" id="fab"><b>📦 Fichiers du client</b> <span class="sub" id="fab-nom"></span>
     <div class="g"><div><label>Code.gs de Darsy+ (fichier du dépôt darsy-prive)</label><input id="f-code" placeholder="Choisis le fichier Code.gs de darsy-prive ci-dessous"><input id="f-codef" type="file" accept=".gs,.js,.txt"></div>
     <div><label>index.html de Darsy+ (URL ou fichier)</label><input id="f-index" value="https://rayanem-dev.github.io/darsy/index.html"><input id="f-indexf" type="file" accept=".html"></div>
+    <div><label>licence.gs (depuis darsy-prive/supreme)</label><input id="f-licf" type="file" accept=".gs,.js,.txt"></div>
     <div><label>ID de l'agenda Google du client (facultatif)</label><input id="f-agenda"></div>
     <div><label>URL /exec du script déployé du client (après son 1er déploiement)</label><input id="f-url" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="enregUrl()" style="margin-top:4px">Enregistrer l'URL</button></div></div>
     <p><button class="p" onclick="fabriquer()">Télécharger Code.gs + index.html + LISEZ-MOI</button></p><div id="f-err" class="sub" style="color:var(--ko)"></div></div>
@@ -100,10 +101,14 @@ function lireSource(urlId,fileId){
 }
 function telecharger(nom,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=nom;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
 function enregUrl(){if(!SEL)return;adm('modifierClient',SEL.ID,{ScriptURL:$('f-url').value.trim()}).then(function(c){SEL=c;rafraichir();},msg);}
+function lireLicence(){
+  if($('f-licf').files[0])return lireSource('f-code','f-licf');
+  return fetch('licence.gs').then(function(r){if(!r.ok)throw 0;return r.text();}).catch(function(){throw new Error('Choisis aussi le fichier licence.gs (depuis darsy-prive/supreme).');});
+}
 function fabriquer(){
   $('f-err').textContent='';
   if(!SEL){$('f-err').textContent='Choisis d\'abord un client (bouton 📦 Fichiers).';return;}
-  Promise.all([lireSource('f-code','f-codef'),lireSource('f-index','f-indexf'),fetch('licence.gs').then(function(r){if(!r.ok)throw new Error('licence.gs introuvable à côté de supreme.html');return r.text();})]).then(function(s){
+  Promise.all([lireSource('f-code','f-codef'),lireSource('f-index','f-indexf'),lireLicence()]).then(function(s){
     var r=SupremeBuild.construire({code:s[0],index:s[1],licence:s[2]},{nom:SEL.Nom,sheet:SEL.SheetID,cle:SEL.Cle,supremeUrl:URL_,agenda:$('f-agenda').value.trim(),scriptUrl:$('f-url').value.trim()});
     var pre=SupremeBuild.slug(SEL.Nom)+'_';
     Object.keys(r.fichiers).forEach(function(f,i){setTimeout(function(){telecharger(pre+f,r.fichiers[f]);},i*400);});
