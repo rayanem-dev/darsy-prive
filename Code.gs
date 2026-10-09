@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.15.1';
+const VERSION = '2026.10.16.1';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -116,7 +116,7 @@ function doPost(e) {
 const API_FNS = {
   getData, saveEnfant, saveCours, reglerCours, testerChauffeur, saveSeance, deleteSeance, restoreSeance,
   savePaiement, deletePaiement, reporterSeance, deleteCours,
-  payerChauffeur, supprimerPaiementChauffeur, apercuChauffeur,
+  payerChauffeur, supprimerPaiementChauffeur, apercuChauffeur, listeTrajets, definirTrajets,
   deleteEnfant, listDrive, getEcole, saveEcole, deleteEcole,
   importEcoleDepuisLycee, saveConfig, syncCalendrierManuel, resyncCalendrier,
   supprimerToutesAlertes, testAlerte, saveEnfantPhoto, supprimerDoublons,
@@ -1239,16 +1239,19 @@ function trajetsChauffeur_(du, au) {
     if (!c || d < du || d > au || (s.Statut !== 'Prévue' && s.Statut !== 'Faite')) return;
     const heure = String(s.Heure || '').trim() || String(c.Heure || '');
     const k = d + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + heure;
-    const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false, nbNon: 0, prevues: 0 };
+    const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false, nbOui: 0, nbNon: 0, nbVide: 0, prevues: 0, ids: [] };
     const nom = (enfants.find(e => String(e.ID) === String(c.EnfantID)) || {}).Nom || '';
     if (nom && g.enfants.indexOf(nom) < 0) g.enfants.push(nom);
     if (!g.lieu && c.Lieu) g.lieu = String(c.Lieu).trim();
     if (s.Statut === 'Faite') {
-      // « non » = confirmé : ce n'est pas le chauffeur qui a ramené les enfants (trajet non effectué, jamais payé)
-      if (String(s.Trajet).toLowerCase() === 'non') g.nbNon++; else g.faite = true;
+      // « oui » = confirmé par la famille : le chauffeur a ramené les enfants ; « non » = ce n'est pas lui (jamais payé) ;
+      // vide = pas encore confirmé (jamais payé tant que la famille n'a pas confirmé)
+      const tr = String(s.Trajet || '').toLowerCase();
+      g.ids.push(String(s.ID));
+      if (tr === 'oui') { g.nbOui++; g.faite = true; } else if (tr === 'non') g.nbNon++; else g.nbVide++;
     } else g.prevues++;
   });
-  return Object.keys(groupes).map(k => { const g = groupes[k]; g.manque = !g.faite && g.nbNon > 0 && g.prevues === 0; return g; }).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1));
+  return Object.keys(groupes).map(k => { const g = groupes[k]; g.manque = !g.faite && g.nbNon > 0 && g.nbVide === 0 && g.prevues === 0; g.aConfirmer = !g.faite && g.nbVide > 0; return g; }).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1));
 }
 function paiementsChauffeur_() {
   return read_('ChauffeurPaie').map(p => {
@@ -1272,14 +1275,15 @@ function bilanChauffeur_(e, mois, auj) {
     effectues: m(duMois.filter(x => x.faite)),
     payes: m(duMois.filter(x => x.paye)),
     reste: m(e.trajets.filter(x => x.faite && !x.paye)),
-    aVenir: m(duMois.filter(x => !x.faite && !x.manque && x.date >= auj)),
+    aVenir: m(duMois.filter(x => !x.faite && !x.manque && !x.aConfirmer && x.date >= auj)),
     nonEffectues: m(duMois.filter(x => x.manque)),
+    aConfirmer: m(duMois.filter(x => x.aConfirmer)),
     prevu: m(duMois.filter(x => !x.manque))
   };
 }
 /** Une pastille par trajet du mois : « faite » (payée ou non), « manque » (pas fait par le chauffeur) ou « prevu ». */
 function pastillesMois_(e, mois) {
-  return e.trajets.filter(x => x.date.slice(0, 7) === mois).map(x => ({ date: x.date, heure: x.heure, etat: x.faite ? (x.paye ? 'paye' : 'fait') : (x.manque ? 'manque' : 'prevu') }));
+  return e.trajets.filter(x => x.date.slice(0, 7) === mois).map(x => ({ date: x.date, heure: x.heure, etat: x.faite ? (x.paye ? 'paye' : 'fait') : (x.manque ? 'manque' : (x.aConfirmer ? 'confirmer' : 'prevu')) }));
 }
 /** Résumé pour le tableau de bord de la famille (null si aucun cours n'utilise le chauffeur et aucun tarif n'est réglé). */
 function resumeChauffeur_() {
@@ -1288,10 +1292,11 @@ function resumeChauffeur_() {
   if (!e.trajets.length && !e.paiements.length && !e.tarif) return null;
   const dus = e.trajets.filter(x => x.faite && !x.paye);
   const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem && !x.manque);
-  const reste = e.trajets.filter(x => !x.faite && !x.manque && x.date >= t && x.date.slice(0, 7) === mois);
+  const reste = e.trajets.filter(x => !x.faite && !x.manque && !x.aConfirmer && x.date >= t && x.date.slice(0, 7) === mois);
   const bilan = bilanChauffeur_(e, mois, t);
   return {
     tarif: e.tarif,
+    aConfirmer: e.trajets.filter(x => x.aConfirmer).length,
     mois: bilan,
     pastilles: pastillesMois_(e, mois),
     aPrevoir: { n: bilan.reste.n + bilan.aVenir.n, montant: bilan.reste.montant + bilan.aVenir.montant, dus: bilan.reste, aVenir: bilan.aVenir },
@@ -1313,6 +1318,32 @@ function payerChauffeur(debut, fin) {
   append_('ChauffeurPaie', { ID: id_(), Date: fmt_(new Date()), Debut: debut, Fin: fin, Montant: dus.length * e.tarif, Trajets: dus.length, Cles: JSON.stringify(dus.map(x => x.cle)), Note: '' });
   return getData();
 }
+/** Page « Chauffeur » de la famille : l'historique des trajets (et ceux à venir) avec leur état, pour les relire et les corriger. */
+function listeTrajets(du, au) {
+  const t = fmt_(new Date());
+  du = du ? String(du).slice(0, 10) : addDays_(t, -120); au = au ? String(au).slice(0, 10) : addDays_(t, 45);
+  const e = etatChauffeur_(du, au);
+  return {
+    tarif: e.tarif,
+    trajets: e.trajets.slice().reverse().map(x => ({ cle: x.cle, date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, ids: x.ids, faite: x.faite, manque: !!x.manque, aConfirmer: !!x.aConfirmer, prevu: !x.ids.length, paye: x.paye, payeLe: x.payeLe || '' })),
+    paiements: e.paiements.slice(0, 24).map(p => ({ ID: p.ID, Date: p.Date, Debut: p.Debut, Fin: p.Fin, Montant: p.Montant, Trajets: p.Trajets }))
+  };
+}
+/** Confirme (« oui » : le chauffeur a ramené les enfants), infirme (« non ») ou remet « à confirmer » (vide) des trajets. Un trajet déjà payé ne se modifie pas. */
+function definirTrajets(ids, valeur) {
+  valeur = String(valeur || '').toLowerCase();
+  if (['oui', 'non', ''].indexOf(valeur) < 0) throw new Error('Valeur invalide.');
+  const liste = (ids || []).map(String);
+  if (!liste.length) return getData();
+  const sess = read_('Sessions').filter(s => liste.indexOf(String(s.ID)) >= 0 && s.Statut === 'Faite');
+  if (sess.length) {
+    const ds = sess.map(s => String(s.Date).slice(0, 10)).sort();
+    const e = etatChauffeur_(ds[0], ds[ds.length - 1]);
+    if (e.trajets.some(x => x.paye && x.ids.some(i => liste.indexOf(i) >= 0))) throw new Error('Trajet déjà payé : annule d\'abord le paiement au chauffeur.');
+  }
+  sess.forEach(s => update_('Sessions', s.ID, { Trajet: valeur }));
+  return getData();
+}
 /** Aperçu avant paiement : combien de trajets faits et pas encore payés sur la période, et pour combien. */
 function apercuChauffeur(debut, fin) {
   const e = etatChauffeur_(String(debut).slice(0, 10), String(fin).slice(0, 10));
@@ -1327,7 +1358,7 @@ function espaceChauffeur(compte) {
   const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem && !x.manque);
   const dus = e.trajets.filter(x => x.faite && !x.paye);
   const proprio = trouverParId_(compte.ParentID) || {};
-  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, manque: !!x.manque, paye: x.paye, payeLe: x.payeLe || '' });
+  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, manque: !!x.manque, confirmer: !!x.aConfirmer, paye: x.paye, payeLe: x.payeLe || '' });
   return {
     de: proprio.Nom || '', tarif: e.tarif, aujourdhui: t, semaine: { debut: deb, fin: finSem },
     totaux: {

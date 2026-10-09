@@ -244,9 +244,15 @@ enf2.forEach(e => A('saveCours', [{ EnfantID: e.ID, Matiere: 'Musique', Prof: 'M
 const dc = A('getData', [], tf).data;
 t('chauffeur : sans tarif, résumé présent car des cours sont cochés', dc.chauffeur && dc.chauffeur.tarif === 0);
 const passees = dc.seances.filter(s => String(s.Date).slice(0, 10) < iso(auj));
-passees.forEach(s => A('saveSeance', [{ ID: s.ID, Statut: 'Faite' }], tf));
+passees.forEach(s => A('saveSeance', [{ ID: s.ID, Statut: 'Faite' }], tf)); // validées SANS confirmation du trajet
+
 t('chauffeur : paiement refusé sans tarif', A('payerChauffeur', [depuis, iso(auj)], tf).ok === false);
 A('saveConfig', [{ tarifTrajet: 300 }], tf);
+t('trajets : séances faites mais non confirmées → rien à payer, « à confirmer »', A('getData', [], tf).data.chauffeur.aPayer.n === 0 && A('getData', [], tf).data.chauffeur.aConfirmer >= 1);
+const lt = A('listeTrajets', [], tf).data;
+t('trajets : la page famille liste l\'historique avec l\'état « à confirmer »', lt.trajets.some(x => x.aConfirmer && x.ids.length) && lt.trajets.every(x => typeof x.cle === 'string'));
+t('trajets : « Payer » refusé tant que rien n\'est confirmé', A('payerChauffeur', [depuis, iso(auj)], tf).ok === false);
+A('definirTrajets', [passees.map(s => s.ID), 'oui'], tf);
 const d2 = A('getData', [], tf).data.chauffeur;
 const nbTrajets = new Set(passees.map(s => String(s.Date).slice(0, 10))).size;
 t('chauffeur : deux enfants au même cours = UN trajet par jour', d2.aPayer.n === nbTrajets && d2.aPayer.montant === nbTrajets * 300);
@@ -271,6 +277,8 @@ const avantPaie = A('espaceChauffeur', [], tc).data;
 t('chauffeur : bilan du mois (effectués, payés, reste, à venir, prévu)', avantPaie.mois && avantPaie.mois.reste.n === nbTrajets && avantPaie.mois.reste.montant === nbTrajets * 300 && avantPaie.mois.payes.n === 0 && typeof avantPaie.mois.aVenir.n === 'number' && avantPaie.mois.prevu.n >= avantPaie.mois.effectues.n);
 t('chauffeur : prévisions pour la famille (reste + à venir)', A('getData', [], tf).data.chauffeur.aPrevoir.montant === A('getData', [], tf).data.chauffeur.aPrevoir.dus.montant + A('getData', [], tf).data.chauffeur.aPrevoir.aVenir.montant);
 const pay = A('payerChauffeur', [depuis, iso(auj)], tf);
+t('trajets : un trajet payé ne se modifie plus', A('definirTrajets', [passees.map(s => s.ID), 'non'], tf).ok === false);
+t('trajets : la liste affiche la date de paiement', A('listeTrajets', [], tf).data.trajets.some(x => x.paye && x.payeLe === iso(auj)));
 t('chauffeur : « Payer le chauffeur » enregistre le paiement', pay.ok && pay.data.chauffeur.aPayer.n === 0 && pay.data.chauffeur.payeMois === nbTrajets * 300);
 t('chauffeur : le chauffeur voit « payé »', A('espaceChauffeur', [], tc).data.totaux.aRecevoir === 0 && A('espaceChauffeur', [], tc).data.totaux.recuTotal === nbTrajets * 300);
 const apres = A('espaceChauffeur', [], tc).data, tousTrajets = apres.recents.concat(apres.cetteSemaine);
