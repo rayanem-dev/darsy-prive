@@ -175,6 +175,24 @@ A('suspendreCompte',[idK.ID],tokA); t('titulaire suspendu : le membre est bloqu�
 t('titulaire suspendu : le membre peut exporter', A('exporterBase',[],tp).ok);
 A('reactiverCompte',[idK.ID],tokA);
 
+// --- Mot de passe oublié ---
+const nm0 = E2.mails.length;
+t('oubli : e-mail inconnu, même réponse sans envoi', A('demanderReinit',['inconnu@x.fr','fr'],'',false).ok && E2.mails.length === nm0);
+t('oubli : e-mail invalide refusé', A('demanderReinit',['pas-un-mail','fr'],'',false).ok === false);
+t('oubli : demande admin', A('demanderReinit',['admin@x.fr','fr'],'',false).ok && E2.mails.length === nm0 + 1);
+const mr = E2.mails[E2.mails.length - 1], cr = (mr.html.match(/reinit=([a-f0-9]{40})/) || [])[1];
+t('oubli : e-mail HTML avec lien', mr.a === 'admin@x.fr' && !!cr);
+t('oubli : application refusée en GET', A('appliquerReinit',[cr,'nouveau-mdp-9'],'',false).ok === false);
+t('oubli : mot de passe trop court refusé', A('appliquerReinit',[cr,'123'],'',true).ok === false);
+t('oubli : faux code refusé', A('appliquerReinit',['x'.repeat(40),'nouveau-mdp-9'],'',true).ok === false);
+const rr = A('appliquerReinit',[cr,'nouveau-mdp-9',true],'',true);
+t('oubli : nouveau mot de passe → connecté', rr.ok && rr.data.compte.Role === 'admin' && A('getAdminStats',[],rr.data.token).error !== 'x');
+t('oubli : ancien jeton admin révoqué', /AUTH/.test(A('listerComptes',[],tokA).error || ''));
+t('oubli : ancien mot de passe refusé, nouveau accepté', login('admin@x.fr','admin-mot-de-passe-long').ok === false && login('admin@x.fr','nouveau-mdp-9').ok);
+t('oubli : lien à usage unique', A('appliquerReinit',[cr,'autre-mdp-99',true],'',true).ok === false);
+A('demanderReinit',['famille@x.fr','ar'],'',false); A('demanderReinit',['famille@x.fr','en'],'',false); A('demanderReinit',['famille@x.fr','fr'],'',false);
+t('oubli : limité à 3 demandes par heure', A('demanderReinit',['famille@x.fr','fr'],'',false).ok === false);
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');

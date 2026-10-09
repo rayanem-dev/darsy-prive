@@ -366,6 +366,64 @@ function accepterInvitation(code, nom, motDePasse, rester) {
   return { token: creerToken_(c, rester === false ? 1 : SESSION_JOURS), compte: vue_(c) };
 }
 
+// ---------- Mot de passe oublié ----------
+const REINIT_S = 3600; // le lien est valable 1 heure (CacheService, jamais écrit dans le classeur)
+const TEXTES_REINIT = {
+  fr: { dir: 'ltr', sujet: 'Darsy+ : réinitialiser ton mot de passe', titre: 'Mot de passe oublié ?', p: 'Tu as demandé à choisir un nouveau mot de passe pour <b>Darsy+</b>. Ce lien est valable <b>1 heure</b>.', bouton: 'Choisir un nouveau mot de passe', pied: 'Si tu n\'es pas à l\'origine de cette demande, ignore simplement ce message : ton mot de passe actuel reste valable.' },
+  ar: { dir: 'rtl', sujet: 'Darsy+ : إعادة تعيين كلمة المرور', titre: 'نسيت كلمة المرور؟', p: 'لقد طلبتَ اختيار كلمة مرور جديدة لتطبيق <b>Darsy+</b>. هذا الرابط صالح لمدة <b>ساعة واحدة</b>.', bouton: 'اختيار كلمة مرور جديدة', pied: 'إذا لم تكن أنت صاحب الطلب فتجاهل هذه الرسالة: كلمة مرورك الحالية تبقى صالحة.' },
+  en: { dir: 'ltr', sujet: 'Darsy+: reset your password', titre: 'Forgot your password?', p: 'You asked to choose a new password for <b>Darsy+</b>. This link is valid for <b>1 hour</b>.', bouton: 'Choose a new password', pied: 'If you did not make this request, just ignore this message: your current password still works.' }
+};
+function emailReinit_(lien, langue) {
+  const t = TEXTES_REINIT[langue] || TEXTES_REINIT.fr, al = t.dir === 'rtl' ? 'right' : 'left';
+  const html = '<!DOCTYPE html><html lang="' + (TEXTES_REINIT[langue] ? langue : 'fr') + '" dir="' + t.dir + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+    + '<body style="margin:0;padding:0;background:#f5f6fa;font-family:Arial,Helvetica,sans-serif;color:#1f2430;">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6fa;"><tr><td align="center" style="padding:18px 8px;">'
+    + '<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">'
+    + '<tr><td align="center" style="background:#3b5bdb;background-image:linear-gradient(135deg,#3b5bdb,#7048e8);padding:26px 24px;color:#ffffff;">'
+    + '<img src="' + appUrl_() + 'icon-192.png" width="64" height="64" alt="Darsy+" style="display:block;margin:0 auto 10px;border-radius:16px;border:0;">'
+    + '<div style="font-size:22px;font-weight:bold;">' + t.titre + '</div></td></tr>'
+    + '<tr><td style="padding:24px 26px 8px;font-size:15px;line-height:1.6;text-align:' + al + ';">' + t.p + '</td></tr>'
+    + '<tr><td align="center" style="padding:14px 26px 18px;"><a href="' + lien + '" style="display:inline-block;background:#3b5bdb;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:12px;">' + t.bouton + '</a></td></tr>'
+    + '<tr><td style="padding:16px 26px 24px;font-size:12px;line-height:1.6;color:#6b7385;text-align:' + al + ';border-top:1px solid #eceef5;"><a href="' + lien + '" style="color:#3b5bdb;word-break:break-all;">' + lien + '</a><br><br>' + t.pied + '</td></tr>'
+    + '</table></td></tr></table></body></html>';
+  return { sujet: t.sujet, html: html, texte: t.p.replace(/<[^>]+>/g, '') + '\n\n' + lien + '\n\n' + t.pied };
+}
+/** Public. Répond toujours pareil (ne révèle pas si l'e-mail existe) ; 3 demandes par heure et par e-mail. */
+function demanderReinit(email, langue) {
+  const e = normEmail_(email);
+  if (!emailValide_(e)) throw new Error('E-mail invalide.');
+  const cle = 'reinitn_' + sha_(e).slice(0, 16), n = Number(cache_().get(cle) || 0);
+  if (n >= 3) throw new Error('Trop de demandes : réessaie dans une heure.');
+  cache_().put(cle, String(n + 1), REINIT_S);
+  const c = trouverParEmail_(e);
+  if (c && c.Hash) {
+    const code = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
+    cache_().put('reinit_' + sha_(code), String(c.ID), REINIT_S);
+    const m = emailReinit_(appUrl_() + '?reinit=' + code, langue);
+    try { MailApp.sendEmail({ to: c.Email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Darsy+' }); } catch (x) { /* l'envoi échoue : on ne le révèle pas */ }
+    journaliser_('mdp-oublie', c.ID, '');
+  }
+  return { envoye: true };
+}
+/** Public, POST seulement : choisit un nouveau mot de passe avec le lien reçu par e-mail ; ferme les anciennes sessions. */
+function appliquerReinit(code, motDePasse, rester) {
+  const mauvais = () => new Error('Lien invalide ou expiré : refais une demande.');
+  code = String(code || '');
+  if (code.length < 20) throw mauvais();
+  const cle = 'reinit_' + sha_(code), id = cache_().get(cle);
+  if (!id) throw mauvais();
+  const c0 = trouverParId_(id);
+  if (!c0 || c0.Statut === 'supprime') throw mauvais();
+  verifierMdpFort_(motDePasse);
+  const sel = Utilities.getUuid();
+  majCompte_(c0.ID, { Sel: sel, Hash: hashMdp_(sel, motDePasse), Jeton: String(Number(c0.Jeton || 0) + 1), DernierLogin: new Date().toISOString() });
+  cache_().remove(cle);
+  cache_().remove('echecs_' + sha_(normEmail_(c0.Email)).slice(0, 16));
+  journaliser_('mdp-reinitialise-lien', c0.ID, '');
+  const c = trouverParId_(c0.ID);
+  return { token: creerToken_(c, rester === false ? 1 : SESSION_JOURS), compte: vue_(c) };
+}
+
 // ---------- API administrateur ----------
 function listerComptes() {
   const tous = lireComptes_();
@@ -504,8 +562,8 @@ function interfaceAdmin() {
 }
 
 // ---------- Aiguillage des appels ----------
-const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, inscrire: inscrire, invitationInfo: invitationInfo, accepterInvitation: accepterInvitation };
-const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accepterInvitation: 1 }; // jamais de mot de passe dans une URL
+const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, inscrire: inscrire, invitationInfo: invitationInfo, accepterInvitation: accepterInvitation, demanderReinit: demanderReinit, appliquerReinit: appliquerReinit };
+const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accepterInvitation: 1, appliquerReinit: 1 }; // jamais de mot de passe dans une URL
 const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
 const ADMIN_FNS = {
   listerComptes, statistiques, parametres, definirInscription, creerCompte, validerCompte, refuserCompte, suspendreCompte,
