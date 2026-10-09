@@ -281,6 +281,14 @@ A('supprimerPaiementChauffeur', [pay.data.chauffeur.paiements[0].ID], tf);
 t('chauffeur : annuler un paiement remet les trajets à payer', A('getData', [], tf).data.chauffeur.aPayer.n === nbTrajets);
 const rm = A('retirerMembre', [inv.data.chauffeurs[0].ID], tf);
 t('chauffeur : accès retiré', rm.ok && A('espaceChauffeur', [], tc).ok === false);
+// confirmation du trajet : « non, ce n'est pas le chauffeur qui a ramené les enfants »
+const faites = A('getData', [], tf).data.seances.filter(s => s.Statut === 'Faite'), dateX = String(faites[0].Date).slice(0, 10);
+const avantTrajets = A('getData', [], tf).data.chauffeur.aPayer.n;
+faites.filter(s => String(s.Date).slice(0, 10) === dateX).slice(0, 1).forEach(s => A('saveSeance', [{ ID: s.ID, Trajet: 'non' }], tf));
+t('trajet : un enfant ramené par un autre, l\'autre par le chauffeur → le trajet compte encore', A('getData', [], tf).data.chauffeur.aPayer.n === avantTrajets);
+faites.filter(s => String(s.Date).slice(0, 10) === dateX).forEach(s => A('saveSeance', [{ ID: s.ID, Trajet: 'non' }], tf));
+t('trajet : « pas le chauffeur » pour tous → trajet non compté ni payable', A('getData', [], tf).data.chauffeur.aPayer.n === avantTrajets - 1);
+t('trajet : le choix est mémorisé sur la séance', A('getData', [], tf).data.seances.some(s => s.Trajet === 'non'));
 
 // --- Alerte « la veille » : à 20h00 la veille (et non 24 h avant le cours) ---
 E2.run("var __mn = []; var __evV = function (h, m) { return { getStartTime: function () { return new Date(2026, 9, 9, h, m); }, addPopupReminder: function (x) { __mn.push(x); } }; };");
@@ -304,6 +312,31 @@ getEvenementParId_ = function (id) { return { deleteEvent: function () { __ev.pu
 const nett = E2.run('nettoyerAgendaPasse_(Date.now() + 60000)');
 t('ménage agenda : seuls les événements passés sont supprimés', nett.n === 3 && E2.ctx.__del.slice().sort().join() === 'cours_a,pay_x_2020-01-01,taxi_a' && E2.ctx.__ev.slice().sort().join() === 'e1,e3,e5');
 E2.run('read_ = __sv.r; delete_ = __sv.d; getEvenementParId_ = __sv.g;');
+
+// --- Séances prévues : elles suivent le programme du cours ---
+const fpg = A('inscrire', [{ Nom: 'Famille Prog', Email: 'prog@x.fr', MotDePasse: 'motdepasse4' }], '', true), tpg = fpg.data.token;
+A('saveEnfant', [{ Nom: 'Leila' }], tpg);
+const epg = A('getData', [], tpg).data.enfants[0];
+const isoP = d => d.toISOString().slice(0, 10);
+const demain = new Date(Date.now() + 864e5);
+A('saveCours', [{ EnfantID: epg.ID, Matiere: 'Musique', Prof: 'X', PrixMois: 2000, SeancesMois: 8, Jours: 'Dim,Lun,Mar,Mer,Jeu,Ven,Sam', Heure: '17:00-18:30' }, isoP(new Date())], tpg);
+const cpg = A('getData', [], tpg).data.cours[0];
+// un jour hors programme : une séance « fantôme » (restée d'un ancien programme) et une séance décalée volontairement
+const lointain = d => isoP(new Date(Date.now() + d * 864e5));
+const jourSem = d => new Date(lointain(d) + 'T12:00').getDay();
+const dHors = [20, 21, 22, 23, 24, 25, 26].find(d => jourSem(d) === 4), dRep = dHors + 7;
+A('saveSeance', [{ Date: lointain(dHors), CoursID: cpg.ID, Statut: 'Prévue', Note: '' }], tpg);
+A('saveSeance', [{ Date: lointain(dRep), CoursID: cpg.ID, Statut: 'Prévue', Note: 'reportée du ' + lointain(1) }], tpg);
+// le programme devient « mardi seul », mais sans changement de jours détecté (cas d'un ancien changement mal pris en compte)
+A('saveCours', [{ ID: cpg.ID, Jours: 'Mar' }], tpg);
+const futuresApres = () => A('getData', [], tpg).data.seances.filter(s => s.CoursID === cpg.ID && s.Statut === 'Prévue' && String(s.Date).slice(0, 10) >= isoP(new Date()));
+t('programme : changer les jours retire les séances prévues hors programme (sauf la séance décalée volontairement)', futuresApres().every(s => new Date(String(s.Date).slice(0, 10) + 'T12:00').getDay() === 2 || /^reportée du/.test(s.Note)) && futuresApres().some(s => /^reportée du/.test(s.Note)));
+A('saveSeance', [{ Date: lointain(dHors + 14), CoursID: cpg.ID, Statut: 'Prévue', Note: '' }], tpg);
+const avantPurge = futuresApres().length;
+A('saveCours', [{ ID: cpg.ID, Jours: 'Mar' }], tpg);
+t('programme : sans demande explicite, une séance hors programme reste (pas de suppression surprise)', futuresApres().length === avantPurge);
+A('saveCours', [{ ID: cpg.ID, Jours: 'Mar', Purger: 1 }], tpg);
+t('programme : « Purger » retire les séances prévues hors programme', futuresApres().length === avantPurge - 1 && futuresApres().some(s => /^reportée du/.test(s.Note)));
 
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));

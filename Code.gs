@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.13.6';
+const VERSION = '2026.10.14.1';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -21,7 +21,7 @@ const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const SHEETS = {
   Enfants:    ['ID', 'Nom', 'Photo', 'Email'],
   Cours:      ['ID', 'EnfantID', 'Matiere', 'Prof', 'PrixMois', 'SeancesMois', 'Jours', 'Heure', 'Rattrapage', 'PrixRattrapage', 'Lieu', 'FraisInscription', 'TarifLibre', 'SessionUnique', 'Chauffeur'],
-  Sessions:   ['ID', 'Date', 'CoursID', 'Statut', 'Note', 'Avant', 'Heure'],
+  Sessions:   ['ID', 'Date', 'CoursID', 'Statut', 'Note', 'Avant', 'Heure', 'Trajet'],
   Versements: ['ID', 'Date', 'CoursID', 'Mois', 'Montant', 'Mode', 'Note'],
   Ecole:      ['ID', 'EnfantID', 'Jour', 'Horaire', 'Matiere'],
   Config:     ['Cle', 'Valeur'],
@@ -32,7 +32,7 @@ const SHEETS = {
 const TEXT_COLS = {
   Enfants: [1, 2, 3, 4],
   Cours: [1, 2, 3, 4, 7, 8],
-  Sessions: [1, 2, 3, 4, 5, 6, 7],
+  Sessions: [1, 2, 3, 4, 5, 6, 7, 8],
   Versements: [1, 2, 3, 4, 6, 7],
   Ecole: [1, 2, 3, 4, 5],
   Config: [1, 2],
@@ -706,6 +706,7 @@ function reglerCours(ids, champs) {
   return getData();
 }
 function saveCours(o, debut) {
+  const purger = !!o.Purger; delete o.Purger;
   if (o.ID) {
     const avant = Object.assign({}, read_('Cours').find(x => String(x.ID) === String(o.ID)) || {}); // copie : l'état d'avant la modification
     update_('Cours', o.ID, o);
@@ -714,6 +715,7 @@ function saveCours(o, debut) {
     if (joursChanges || (o.Heure !== undefined && String(o.Heure || '').trim() !== String(avant.Heure || '').trim())) {
       reprogrammerSeances_(o.ID, joursChanges);
     }
+    if (purger) purgerHorsProgramme_(o.ID);
   } else {
     o.ID = id_();
     append_('Cours', o);
@@ -755,6 +757,24 @@ function retirerPaiementsAgenda_(coursId) {
     });
   } catch (e) { /* agenda inaccessible : la synchronisation corrigera */ }
 }
+/** Supprime les séances « Prévue » à venir qui tombent un jour qui n'est plus au programme du cours
+ *  (sauf celles décalées volontairement : note « reportée du … »), et retire leurs événements Agenda. */
+function purgerHorsProgramme_(coursId) {
+  const c = read_('Cours').find(x => String(x.ID) === String(coursId));
+  if (!c) return 0;
+  const joursOk = String(c.Jours || '').split(',').map(x => DAYS.indexOf(x.trim())).filter(i => i >= 0);
+  if (!joursOk.length) return 0;
+  const t = fmt_(new Date());
+  let n = 0;
+  read_('Sessions').filter(s => String(s.CoursID) === String(coursId) && s.Statut === 'Prévue' && String(s.Date).slice(0, 10) >= t && !/^reportée du/.test(String(s.Note || ''))).forEach(s => {
+    const d = String(s.Date).slice(0, 10).split('-').map(Number);
+    if (joursOk.indexOf(new Date(d[0], d[1] - 1, d[2]).getDay()) >= 0) return;
+    retirerEvenementsSeance_(s.ID);
+    delete_('Sessions', s.ID);
+    n++;
+  });
+  return n;
+}
 function reprogrammerSeances_(coursId, joursChanges) {
   const c = read_('Cours').find(x => String(x.ID) === String(coursId));
   if (!c) return;
@@ -767,7 +787,7 @@ function reprogrammerSeances_(coursId, joursChanges) {
       const d = String(s.Date).slice(0, 10).split('-').map(Number);
       const jourOk = joursOk.indexOf(new Date(d[0], d[1] - 1, d[2]).getDay()) >= 0;
       retirerEvenementsSeance_(s.ID);
-      if (joursChanges && !jourOk) delete_('Sessions', s.ID);
+      if (joursChanges && !jourOk && !/^reportée du/.test(String(s.Note || ''))) delete_('Sessions', s.ID);
     });
   if (joursOk.length) {
     const b = sessionBounds_(c, t);
@@ -1212,6 +1232,7 @@ function trajetsChauffeur_(du, au) {
   read_('Sessions').forEach(s => {
     const c = parId[String(s.CoursID)], d = String(s.Date).slice(0, 10);
     if (!c || d < du || d > au || (s.Statut !== 'Prévue' && s.Statut !== 'Faite')) return;
+    if (s.Statut === 'Faite' && String(s.Trajet).toLowerCase() === 'non') return; // confirmé : ce n'est pas le chauffeur qui a ramené les enfants
     const heure = String(s.Heure || '').trim() || String(c.Heure || '');
     const k = d + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + heure;
     const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false };
