@@ -282,12 +282,15 @@ t('chauffeur : annuler un paiement remet les trajets à payer', A('getData', [],
 const rm = A('retirerMembre', [inv.data.chauffeurs[0].ID], tf);
 t('chauffeur : accès retiré', rm.ok && A('espaceChauffeur', [], tc).ok === false);
 // confirmation du trajet : « non, ce n'est pas le chauffeur qui a ramené les enfants »
-const faites = A('getData', [], tf).data.seances.filter(s => s.Statut === 'Faite'), dateX = String(faites[0].Date).slice(0, 10);
+const faites = A('getData', [], tf).data.seances.filter(s => s.Statut === 'Faite').sort((a, b) => (String(a.Date) < String(b.Date) ? 1 : -1)), dateX = String(faites[0].Date).slice(0, 10);
 const avantTrajets = A('getData', [], tf).data.chauffeur.aPayer.n;
 faites.filter(s => String(s.Date).slice(0, 10) === dateX).slice(0, 1).forEach(s => A('saveSeance', [{ ID: s.ID, Trajet: 'non' }], tf));
 t('trajet : un enfant ramené par un autre, l\'autre par le chauffeur → le trajet compte encore', A('getData', [], tf).data.chauffeur.aPayer.n === avantTrajets);
 faites.filter(s => String(s.Date).slice(0, 10) === dateX).forEach(s => A('saveSeance', [{ ID: s.ID, Trajet: 'non' }], tf));
 t('trajet : « pas le chauffeur » pour tous → trajet non compté ni payable', A('getData', [], tf).data.chauffeur.aPayer.n === avantTrajets - 1);
+const esp2 = A('getData', [], tf).data.chauffeur;
+t('trajet : le trajet « pas le chauffeur » apparaît en pastille « manque » (visible, jamais payé)', esp2.pastilles.some(p => p.etat === 'manque') && esp2.pastilles.every(p => ['paye', 'fait', 'manque', 'prevu'].indexOf(p.etat) >= 0));
+t('trajet : pastilles = un point par trajet du mois', esp2.pastilles.length >= 1 && esp2.mois.nonEffectues.n === esp2.pastilles.filter(p => p.etat === 'manque').length);
 t('trajet : le choix est mémorisé sur la séance', A('getData', [], tf).data.seances.some(s => s.Trajet === 'non'));
 
 // --- Alerte « la veille » : à 20h00 la veille (et non 24 h avant le cours) ---

@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.14.1';
+const VERSION = '2026.10.14.2';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -1232,16 +1232,18 @@ function trajetsChauffeur_(du, au) {
   read_('Sessions').forEach(s => {
     const c = parId[String(s.CoursID)], d = String(s.Date).slice(0, 10);
     if (!c || d < du || d > au || (s.Statut !== 'Prévue' && s.Statut !== 'Faite')) return;
-    if (s.Statut === 'Faite' && String(s.Trajet).toLowerCase() === 'non') return; // confirmé : ce n'est pas le chauffeur qui a ramené les enfants
     const heure = String(s.Heure || '').trim() || String(c.Heure || '');
     const k = d + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + heure;
-    const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false };
+    const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false, nbNon: 0, prevues: 0 };
     const nom = (enfants.find(e => String(e.ID) === String(c.EnfantID)) || {}).Nom || '';
     if (nom && g.enfants.indexOf(nom) < 0) g.enfants.push(nom);
     if (!g.lieu && c.Lieu) g.lieu = String(c.Lieu).trim();
-    if (s.Statut === 'Faite') g.faite = true;
+    if (s.Statut === 'Faite') {
+      // « non » = confirmé : ce n'est pas le chauffeur qui a ramené les enfants (trajet non effectué, jamais payé)
+      if (String(s.Trajet).toLowerCase() === 'non') g.nbNon++; else g.faite = true;
+    } else g.prevues++;
   });
-  return Object.keys(groupes).map(k => groupes[k]).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1));
+  return Object.keys(groupes).map(k => { const g = groupes[k]; g.manque = !g.faite && g.nbNon > 0 && g.prevues === 0; return g; }).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1));
 }
 function paiementsChauffeur_() {
   return read_('ChauffeurPaie').map(p => {
@@ -1265,9 +1267,14 @@ function bilanChauffeur_(e, mois, auj) {
     effectues: m(duMois.filter(x => x.faite)),
     payes: m(duMois.filter(x => x.paye)),
     reste: m(e.trajets.filter(x => x.faite && !x.paye)),
-    aVenir: m(duMois.filter(x => !x.faite && x.date >= auj)),
-    prevu: m(duMois)
+    aVenir: m(duMois.filter(x => !x.faite && !x.manque && x.date >= auj)),
+    nonEffectues: m(duMois.filter(x => x.manque)),
+    prevu: m(duMois.filter(x => !x.manque))
   };
+}
+/** Une pastille par trajet du mois : « faite » (payée ou non), « manque » (pas fait par le chauffeur) ou « prevu ». */
+function pastillesMois_(e, mois) {
+  return e.trajets.filter(x => x.date.slice(0, 7) === mois).map(x => ({ date: x.date, heure: x.heure, etat: x.faite ? (x.paye ? 'paye' : 'fait') : (x.manque ? 'manque' : 'prevu') }));
 }
 /** Résumé pour le tableau de bord de la famille (null si aucun cours n'utilise le chauffeur et aucun tarif n'est réglé). */
 function resumeChauffeur_() {
@@ -1275,12 +1282,13 @@ function resumeChauffeur_() {
   const e = etatChauffeur_(addDays_(t, -90), addDays_(t, 62));
   if (!e.trajets.length && !e.paiements.length && !e.tarif) return null;
   const dus = e.trajets.filter(x => x.faite && !x.paye);
-  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
-  const reste = e.trajets.filter(x => !x.faite && x.date >= t && x.date.slice(0, 7) === mois);
+  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem && !x.manque);
+  const reste = e.trajets.filter(x => !x.faite && !x.manque && x.date >= t && x.date.slice(0, 7) === mois);
   const bilan = bilanChauffeur_(e, mois, t);
   return {
     tarif: e.tarif,
     mois: bilan,
+    pastilles: pastillesMois_(e, mois),
     aPrevoir: { n: bilan.reste.n + bilan.aVenir.n, montant: bilan.reste.montant + bilan.aVenir.montant, dus: bilan.reste, aVenir: bilan.aVenir },
     aPayer: { n: dus.length, montant: dus.length * e.tarif },
     semaine: { n: sem.length, faits: sem.filter(x => x.faite).length, montant: sem.length * e.tarif },
@@ -1311,10 +1319,10 @@ function supprimerPaiementChauffeur(id) { delete_('ChauffeurPaie', id); return g
 function espaceChauffeur(compte) {
   const t = fmt_(new Date()), deb = debutSemaine_(t), finSem = addDays_(deb, 6), mois = t.slice(0, 7);
   const e = etatChauffeur_(addDays_(t, -60), addDays_(t, 62));
-  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
+  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem && !x.manque);
   const dus = e.trajets.filter(x => x.faite && !x.paye);
   const proprio = trouverParId_(compte.ParentID) || {};
-  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, paye: x.paye, payeLe: x.payeLe || '' });
+  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, manque: !!x.manque, paye: x.paye, payeLe: x.payeLe || '' });
   return {
     de: proprio.Nom || '', tarif: e.tarif, aujourdhui: t, semaine: { debut: deb, fin: finSem },
     totaux: {
@@ -1324,6 +1332,7 @@ function espaceChauffeur(compte) {
       recuTotal: e.paiements.reduce((a, p) => a + p.Montant, 0)
     },
     mois: bilanChauffeur_(e, mois, t),
+    pastilles: pastillesMois_(e, mois),
     cetteSemaine: sem.map(vue),
     aVenir: e.trajets.filter(x => x.date > finSem).slice(0, 30).map(vue),
     recents: e.trajets.filter(x => x.date < deb).slice(-30).reverse().map(vue),
