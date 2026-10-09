@@ -220,9 +220,12 @@ t('support : jeton + compte du client marqué support', sp.ok && sp.data.compte.
 const mo = A('moi', [], sp.data.token);
 t('support : moi() signale le mode support, rôle client', mo.ok && mo.data.support === true && mo.data.Role === 'client');
 t('support : les données du client sont accessibles', A('getData', [], sp.data.token).ok);
-t('support : changement de mot de passe interdit', /interdite/.test(A('changerMotDePasse', ['a', 'nouveau-mdp-xx'], sp.data.token, true).error || ''));
-t('support : invitation interdite', /interdite/.test(A('inviter', ['x@y.fr'], sp.data.token).error || ''));
-t('support : vider la base interdit', /interdite/.test(A('viderBase', [], sp.data.token).error || ''));
+t('support : changement de mot de passe permis', A('changerMotDePasse', ['famille-mdp-1', 'famille-mdp-2'], sp.data.token, true).ok);
+t('support : invitation permise', A('inviter', ['support-inv@x.fr'], A('ouvrirSupport', [cl1.ID], adm2).data.token).ok);
+A('suspendreCompte', [cl1.ID], adm2);
+const sp2 = A('ouvrirSupport', [cl1.ID], adm2);
+t('support : compte suspendu quand même accessible', A('getData', [], sp2.data.token).ok);
+A('reactiverCompte', [cl1.ID], adm2);
 t('support : ne donne pas accès à l\'administration', A('listerComptes', [], sp.data.token).ok === false);
 t('support : ouvrir l\'admin lui-même refusé', A('ouvrirSupport', [A('listerComptes', [], adm2).data[0].ID.replace(/.*/, 'inconnu')], adm2).ok === false);
 t('support : l\'ouverture est journalisée', A('journal', [50], adm2).data.some(j => j.Action === 'support-ouvert'));

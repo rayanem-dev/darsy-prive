@@ -543,14 +543,14 @@ function reinitialiserMotDePasse(id) {
   journaliser_('mdp-reinitialise', id, '');
   return { motDePasse: mdp };
 }
-/** Support : l'administrateur ouvre le compte d'un client (1 heure, sans connaître son mot de passe). Tout est journalisé. */
-const SUPPORT_HEURES = 1;
-const INTERDIT_SUPPORT_ = ['changerMotDePasse', 'inviter', 'renvoyerInvitation', 'retirerMembre', 'viderBase', 'importerBase'];
+/** Support : l'administrateur (superutilisateur) ouvre n'importe quel compte client, sans connaître son mot de passe et sans restriction
+ *  (même suspendu ou expiré). Seul un journal d'audit est conservé. */
+const SUPPORT_JOURS = 30; // le support n'est pas limité à une heure : il dure tant que l'administrateur ne le quitte pas (ou 30 jours au plus)
 function ouvrirSupport(id) {
   const c = clientParId_(id);
-  if (c.Role !== 'client' || c.ParentID) throw new Error('Seul le compte principal d\'un client peut être ouvert en support.');
+  if (c.Role !== 'client') throw new Error('Seuls les comptes clients peuvent être ouverts en support.');
   journaliser_('support-ouvert', c.ID, 'par l\'administrateur');
-  return { token: creerToken_(c, SUPPORT_HEURES / 24, true), compte: Object.assign(vue_(c), { support: true }) };
+  return { token: creerToken_(c, SUPPORT_JOURS, true), compte: Object.assign(vue_(c), { support: true }) };
 }
 /** Suppression douce : compte fermé (l'e-mail redevient libre) ; classeur mis à la corbeille Drive si demandé. */
 function supprimerCompte(id, corbeilleClasseur) {
@@ -588,7 +588,6 @@ function repondre_(api, args, token, viaPost) {
     if (POST_SEULEMENT[api] && !viaPost) throw new Error('Requête refusée.');
     if (PUBLIC_FNS[api]) return json_({ ok: true, data: PUBLIC_FNS[api].apply(null, args) });
     const compte = verifierToken_(token);
-    if (compte._support && INTERDIT_SUPPORT_.indexOf(api) >= 0) throw new Error('Action interdite en mode support.');
     if (COMPTE_FNS[api]) return json_({ ok: true, data: COMPTE_FNS[api].apply(null, [compte].concat(args)) });
     if (ADMIN_FNS[api]) {
       if (compte.Role !== 'admin') throw new Error('AUTH: accès réservé à l\'administrateur.');
@@ -599,7 +598,7 @@ function repondre_(api, args, token, viaPost) {
     if (compte.Role !== 'client') throw new Error('AUTH: cette action est réservée aux comptes clients.');
     const proprio = proprio_(compte); // un membre invité travaille dans le classeur de son titulaire
     const etat = etatEffectif_(compte, proprio);
-    if (etat !== 'actif' && (APP_LIBRES_.indexOf(api) < 0 || !proprio.SheetID)) throw new Error('LICENCE: ' + messageEtat_(etat, compte));
+    if (etat !== 'actif' && !compte._support && (APP_LIBRES_.indexOf(api) < 0 || !proprio.SheetID)) throw new Error('LICENCE: ' + messageEtat_(etat, compte));
     if (compte._support && /^(save|delete|restore|regler|reporter|supprimer|sync|resync)/.test(api)) journaliser_('support-action', compte.ID, api); // seules les modifications sont journalisées
     setTenant_(proprio);
     try { return json_({ ok: true, data: fn.apply(null, args) }); } finally { setTenant_(null); }

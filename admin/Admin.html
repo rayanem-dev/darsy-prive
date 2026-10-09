@@ -77,7 +77,7 @@ var ADM=(function(){
       var note=prompt('Note :',c.Note||'');if(note===null)return;
       A('modifierCompte',id,{Prix:prix,Expiration:exp,AgendaID:ag,Note:note}).then(refresh,msg);
     },
-    support:function(id){var c=find(id);if(c&&confirm('Ouvrir le compte de « '+c.Nom+' » en mode support ?\nTu verras exactement ce qu\'il voit (1 heure). L\'ouverture est enregistrée dans le journal.'))DARSY.soutien(id);},
+    support:function(id){var c=find(id);if(c&&confirm('Ouvrir le compte de « '+c.Nom+' » en mode support ?\nTu verras et pourras modifier exactement ce qu\'il voit, sans limite de durée. L\'ouverture est enregistrée dans le journal.'))DARSY.soutien(id);},
     mdp:function(id){if(confirm('Générer un nouveau mot de passe temporaire ? L\'ancien cessera de fonctionner.'))A('reinitialiserMotDePasse',id).then(function(r){alert('Nouveau mot de passe temporaire (à transmettre) :\n'+r.motDePasse);refresh();},msg);},
     suppr:function(id){
       var c=find(id);if(!c)return;
