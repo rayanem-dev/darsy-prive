@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.14.2';
+const VERSION = '2026.10.15.1';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -125,7 +125,7 @@ const API_FNS = {
 
 /** Réglages du compte (emails parents + préférences de rappel), stockés dans l'onglet Config du classeur du compte.
  *  Pour le compte d'origine (Legacy), les anciens réglages du script servent de valeurs de départ. */
-const CONFIG_CLES_ = { emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', tarifTrajet: 'tarifTrajet', veille: 'rappelVeille', matin: 'rappelMatin', uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole', rappelFin: 'rappelFin', alertePaiement: 'alertePaiement' };
+const CONFIG_CLES_ = { emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', tarifTrajet: 'tarifTrajet', heureVeille: 'heureVeille', veille: 'rappelVeille', matin: 'rappelMatin', uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole', rappelFin: 'rappelFin', alertePaiement: 'alertePaiement' };
 function configBrute_() {
   const m = {};
   read_('Config').forEach(r => { m[r.Cle] = String(r.Valeur); });
@@ -142,6 +142,7 @@ function getConfig() {
     emailMere: m.emailMere || '',
     emailChauffeur: m.emailChauffeur || '',
     tarifTrajet: Number(m.tarifTrajet) || 0,
+    heureVeille: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(m.heureVeille || '')) ? String(m.heureVeille) : '20:00',
     veille: m.rappelVeille === '1',
     matin: m.rappelMatin === '1',
     uneHeure: m.rappel1h === '1',
@@ -165,6 +166,11 @@ function ecrireConfig_(cle, valeur) {
 function saveConfig(o) {
   if (o.emailPere !== undefined) ecrireConfig_('emailPere', String(o.emailPere || '').trim());
   if (o.emailMere !== undefined) ecrireConfig_('emailMere', String(o.emailMere || '').trim());
+  if (o.heureVeille !== undefined) {
+    const h = String(o.heureVeille || '').trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) throw new Error('Heure invalide (HH:MM).');
+    ecrireConfig_('heureVeille', h);
+  }
   if (o.tarifTrajet !== undefined) ecrireConfig_('tarifTrajet', String(Math.max(Number(o.tarifTrajet) || 0, 0)));
   if (o.emailChauffeur !== undefined) {
     const e = String(o.emailChauffeur || '').trim().toLowerCase();
@@ -1008,15 +1014,14 @@ function lieuOpts_(c) {
   return l ? { location: l } : {};
 }
 
-const HEURE_VEILLE_MIN = 20 * 60; // l'alerte « la veille » sonne à 20h00
 /** Ajoute les rappels demandés à un événement, selon les préférences. allow1h=false pour le lycée (gratuit).
  *  Les minutes identiques ne sont ajoutées qu'une fois (ex. cours à 8h : "le matin" = "1h avant"). */
 function addReminders_(event, cfg, allow1h) {
   const minutes = [];
   if (cfg.veille) {
-    // la veille AU SOIR (20h00), et non 24 h avant l'heure du cours : un cours à 16h30 est annoncé la veille à 20h00
-    const st = event.getStartTime();
-    minutes.push(Math.min(st.getHours() * 60 + st.getMinutes() + (24 * 60 - HEURE_VEILLE_MIN), 40320));
+    // la veille AU SOIR (à l'heure choisie, 20h00 par défaut), et non 24 h avant l'heure du cours
+    const st = event.getStartTime(), hv = String(cfg.heureVeille || '20:00').split(':'), veilleMin = (Number(hv[0]) || 0) * 60 + (Number(hv[1]) || 0);
+    minutes.push(Math.min(st.getHours() * 60 + st.getMinutes() + (24 * 60 - veilleMin), 40320));
   }
   if (cfg.matin) {
     const start = event.getStartTime();

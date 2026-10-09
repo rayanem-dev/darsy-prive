@@ -295,10 +295,15 @@ t('trajet : le choix est mémorisé sur la séance', A('getData', [], tf).data.s
 
 // --- Alerte « la veille » : à 20h00 la veille (et non 24 h avant le cours) ---
 E2.run("var __mn = []; var __evV = function (h, m) { return { getStartTime: function () { return new Date(2026, 9, 9, h, m); }, addPopupReminder: function (x) { __mn.push(x); } }; };");
-E2.run("addReminders_(__evV(16, 30), { veille: true }, true)");
+E2.run("addReminders_(__evV(16, 30), { veille: true, heureVeille: '20:00' }, true)");
 t('veille : cours à 16h30 → alerte 20h00 la veille (1230 min avant)', E2.ctx.__mn.join() === '1230');
-E2.run("__mn.length = 0; addReminders_(__evV(8, 0), { veille: true }, true)");
+E2.run("__mn.length = 0; addReminders_(__evV(8, 0), { veille: true, heureVeille: '20:00' }, true)");
 t('veille : cours à 8h00 → alerte 20h00 la veille (720 min avant)', E2.ctx.__mn.join() === '720');
+E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, matin: true, uneHeure: true }, true)");
+E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, heureVeille: '20:30' }, true)");
+t('veille : heure réglable (20h30 → 1200 min avant un cours à 16h30)', E2.ctx.__mn.join() === '1200');
+E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, heureVeille: '18:00' }, true)");
+t('veille : 18h00 → 1350 min avant', E2.ctx.__mn.join() === '1350');
 E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, matin: true, uneHeure: true }, true)");
 t('veille : les autres alertes (matin 7h, 1 h avant) ne changent pas', E2.ctx.__mn.slice().sort((a, b) => a - b).join() === '60,570,1230');
 
