@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.13.2';
+const VERSION = '2026.10.13.3';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -915,7 +915,7 @@ function listDrive(folderId) {
  * le téléphone via l'appli Agenda). Comme c'est un agenda partagé unique, tout
  * abonné le voit directement, sans invitation individuelle à accepter.
  * Trois rappels possibles (indépendants, réglables dans Réglages) :
- *  - la veille (1 jour avant, popup Agenda)
+ *  - la veille au soir (20h00 la veille, popup Agenda)
  *  - le matin même (~7h00, popup Agenda)
  *  - 1h avant : uniquement pour les cours particuliers PAYANTS (pas le lycée,
  *    qui est gratuit)
@@ -988,11 +988,16 @@ function lieuOpts_(c) {
   return l ? { location: l } : {};
 }
 
+const HEURE_VEILLE_MIN = 20 * 60; // l'alerte « la veille » sonne à 20h00
 /** Ajoute les rappels demandés à un événement, selon les préférences. allow1h=false pour le lycée (gratuit).
  *  Les minutes identiques ne sont ajoutées qu'une fois (ex. cours à 8h : "le matin" = "1h avant"). */
 function addReminders_(event, cfg, allow1h) {
   const minutes = [];
-  if (cfg.veille) minutes.push(24 * 60); // 1 jour avant
+  if (cfg.veille) {
+    // la veille AU SOIR (20h00), et non 24 h avant l'heure du cours : un cours à 16h30 est annoncé la veille à 20h00
+    const st = event.getStartTime();
+    minutes.push(Math.min(st.getHours() * 60 + st.getMinutes() + (24 * 60 - HEURE_VEILLE_MIN), 40320));
+  }
   if (cfg.matin) {
     const start = event.getStartTime();
     const minutesDuJour = start.getHours() * 60 + start.getMinutes();

@@ -277,6 +277,15 @@ t('chauffeur : annuler un paiement remet les trajets à payer', A('getData', [],
 const rm = A('retirerMembre', [inv.data.chauffeurs[0].ID], tf);
 t('chauffeur : accès retiré', rm.ok && A('espaceChauffeur', [], tc).ok === false);
 
+// --- Alerte « la veille » : à 20h00 la veille (et non 24 h avant le cours) ---
+E2.run("var __mn = []; var __evV = function (h, m) { return { getStartTime: function () { return new Date(2026, 9, 9, h, m); }, addPopupReminder: function (x) { __mn.push(x); } }; };");
+E2.run("addReminders_(__evV(16, 30), { veille: true }, true)");
+t('veille : cours à 16h30 → alerte 20h00 la veille (1230 min avant)', E2.ctx.__mn.join() === '1230');
+E2.run("__mn.length = 0; addReminders_(__evV(8, 0), { veille: true }, true)");
+t('veille : cours à 8h00 → alerte 20h00 la veille (720 min avant)', E2.ctx.__mn.join() === '720');
+E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, matin: true, uneHeure: true }, true)");
+t('veille : les autres alertes (matin 7h, 1 h avant) ne changent pas', E2.ctx.__mn.slice().sort((a, b) => a - b).join() === '60,570,1230');
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');
