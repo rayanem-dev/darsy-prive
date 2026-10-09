@@ -193,6 +193,22 @@ t('oubli : lien à usage unique', A('appliquerReinit',[cr,'autre-mdp-99',true],'
 A('demanderReinit',['famille@x.fr','ar'],'',false); A('demanderReinit',['famille@x.fr','en'],'',false); A('demanderReinit',['famille@x.fr','fr'],'',false);
 t('oubli : limité à 3 demandes par heure', A('demanderReinit',['famille@x.fr','fr'],'',false).ok === false);
 
+// --- Chauffeur de taxi (invité sur un petit événement : prénom + heure + lieu) ---
+E2.ctx.__evts = [];
+E2.run("var __cal = { createEvent: function (t, d, f, o) { var ev = { t: t, o: o, g: [], getId: function () { return 'ev' + __evts.length; } }; ['setGuestsCanSeeGuests','setGuestsCanInviteOthers','setGuestsCanModify'].forEach(function (k) { ev[k] = function (v) { ev.g.push(k + '=' + v); }; }); __evts.push(ev); return ev; } }");
+E2.run("var __cs = {}; var __gr = { date: '2026-10-12', m: '16:00-17:30'.match(/(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})/), items: [{ s: { ID: 's1' }, c: { EnfantID: 'e1', Chauffeur: '1', Lieu: 'Centre X', Matiere: 'Maths', Prof: 'M. Secret', PrixMois: 9999 } }, { s: { ID: 's2' }, c: { EnfantID: 'e1', Chauffeur: '', Lieu: 'Ailleurs' } }] };");
+E2.run("calSyncSet_ = function (m, k, id) { m[k] = id; };");
+E2.run("syncTaxi_(__gr, {}, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }])");
+t('taxi : sans e-mail du chauffeur, rien n\'est créé', E2.ctx.__evts.length === 0);
+E2.run("syncTaxi_(__gr, { emailChauffeur: 'taxi@x.fr' }, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }])");
+const ev0 = E2.ctx.__evts[0];
+t('taxi : un seul événement (seulement le cours marqué chauffeur)', E2.ctx.__evts.length === 1);
+t('taxi : titre = prénom + heures, lieu, invité', ev0 && ev0.t === '🚕 Yanis — 16:00–17:30' && ev0.o.location === 'Centre X' && ev0.o.guests === 'taxi@x.fr' && ev0.o.sendInvites === true);
+t('taxi : aucun détail (matière, prof, prix) dans l\'événement', ev0 && !/Maths|Secret|9999/.test(JSON.stringify([ev0.t, ev0.o])));
+t('taxi : le chauffeur ne voit pas les autres invités et ne peut rien modifier', ev0 && ev0.g.join() === 'setGuestsCanSeeGuests=false,setGuestsCanInviteOthers=false,setGuestsCanModify=false');
+E2.run("syncTaxi_(__gr, { emailChauffeur: 'taxi@x.fr' }, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }])");
+t('taxi : pas de doublon à la resynchronisation', E2.ctx.__evts.length === 1);
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');
