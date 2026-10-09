@@ -112,8 +112,8 @@ function verifierMdpFort_(m) {
   if (m.length < 8) throw new Error('Mot de passe trop court (8 caractères minimum).');
   if (m.length > 100) throw new Error('Mot de passe trop long.');
 }
-function creerToken_(c, jours) {
-  const payload = [c.ID, Date.now() + (jours || SESSION_JOURS) * 864e5, c.Jeton || '0'].join('.');
+function creerToken_(c, jours, support) {
+  const payload = [c.ID, Date.now() + (jours || SESSION_JOURS) * 864e5, c.Jeton || '0'].concat(support ? ['S'] : []).join('.');
   return payload + '~' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret_()));
 }
 /** Retourne le compte lié au jeton, ou lève « AUTH: … » (le site renvoie alors à l'écran de connexion). */
@@ -123,7 +123,7 @@ function verifierToken_(token) {
   const [payload, sig] = String(token).split('~');
   const attendu = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret_()));
   if (!egal_(sig, attendu)) throw bad();
-  const [id, exp, jeton] = payload.split('.');
+  const [id, exp, jeton, mode] = payload.split('.');
   if (!(Number(exp) > Date.now())) throw bad();
   let c = null;
   const enCache = cache_().get('cpt_' + id);
@@ -133,7 +133,7 @@ function verifierToken_(token) {
     if (c) cache_().put('cpt_' + id, JSON.stringify(c), 120);
   }
   if (!c || c.Statut === 'supprime' || String(c.Jeton || '0') !== String(jeton)) throw bad();
-  return c;
+  return mode === 'S' ? Object.assign({}, c, { _support: true }) : c; // jeton « support » : ouvert par l'administrateur
 }
 /** État effectif d'un compte client : actif | attente | suspendu | refuse | expire. */
 function etatCompte_(c) {
@@ -231,6 +231,7 @@ function moi(compte) {
   v.sujets = String(p.Legacy) === '1';
   if (compte.ParentID) { v.membre = true; v.de = p.Nom; v.Plan = p.Plan; v.Expiration = p.Expiration; v.SheetID = p.SheetID; }
   v.invitationsMax = MAX_INVITES;
+  if (compte._support) v.support = true;
   return v;
 }
 function changerMotDePasse(compte, ancien, nouveau) {
@@ -542,6 +543,15 @@ function reinitialiserMotDePasse(id) {
   journaliser_('mdp-reinitialise', id, '');
   return { motDePasse: mdp };
 }
+/** Support : l'administrateur ouvre le compte d'un client (1 heure, sans connaître son mot de passe). Tout est journalisé. */
+const SUPPORT_HEURES = 1;
+const INTERDIT_SUPPORT_ = ['changerMotDePasse', 'inviter', 'renvoyerInvitation', 'retirerMembre', 'viderBase', 'importerBase'];
+function ouvrirSupport(id) {
+  const c = clientParId_(id);
+  if (c.Role !== 'client' || c.ParentID) throw new Error('Seul le compte principal d\'un client peut être ouvert en support.');
+  journaliser_('support-ouvert', c.ID, 'par l\'administrateur');
+  return { token: creerToken_(c, SUPPORT_HEURES / 24, true), compte: Object.assign(vue_(c), { support: true }) };
+}
 /** Suppression douce : compte fermé (l'e-mail redevient libre) ; classeur mis à la corbeille Drive si demandé. */
 function supprimerCompte(id, corbeilleClasseur) {
   const c = clientParId_(id);
@@ -567,7 +577,7 @@ const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accept
 const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
 const ADMIN_FNS = {
   listerComptes, statistiques, parametres, definirInscription, creerCompte, validerCompte, refuserCompte, suspendreCompte,
-  reactiverCompte, prolongerCompte, modifierCompte, reinitialiserMotDePasse, supprimerCompte, journal, interfaceAdmin
+  reactiverCompte, prolongerCompte, modifierCompte, reinitialiserMotDePasse, ouvrirSupport, supprimerCompte, journal, interfaceAdmin
 };
 
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -578,6 +588,7 @@ function repondre_(api, args, token, viaPost) {
     if (POST_SEULEMENT[api] && !viaPost) throw new Error('Requête refusée.');
     if (PUBLIC_FNS[api]) return json_({ ok: true, data: PUBLIC_FNS[api].apply(null, args) });
     const compte = verifierToken_(token);
+    if (compte._support && INTERDIT_SUPPORT_.indexOf(api) >= 0) throw new Error('Action interdite en mode support.');
     if (COMPTE_FNS[api]) return json_({ ok: true, data: COMPTE_FNS[api].apply(null, [compte].concat(args)) });
     if (ADMIN_FNS[api]) {
       if (compte.Role !== 'admin') throw new Error('AUTH: accès réservé à l\'administrateur.');
@@ -589,6 +600,7 @@ function repondre_(api, args, token, viaPost) {
     const proprio = proprio_(compte); // un membre invité travaille dans le classeur de son titulaire
     const etat = etatEffectif_(compte, proprio);
     if (etat !== 'actif' && (APP_LIBRES_.indexOf(api) < 0 || !proprio.SheetID)) throw new Error('LICENCE: ' + messageEtat_(etat, compte));
+    if (compte._support && /^(save|delete|restore|regler|reporter|supprimer|sync|resync)/.test(api)) journaliser_('support-action', compte.ID, api); // seules les modifications sont journalisées
     setTenant_(proprio);
     try { return json_({ ok: true, data: fn.apply(null, args) }); } finally { setTenant_(null); }
   } catch (err) {

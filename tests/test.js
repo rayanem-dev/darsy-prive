@@ -211,6 +211,22 @@ t('taxi : pas de doublon à la resynchronisation', E2.ctx.__evts.length === 1);
 E2.run("var __gr2 = { date: '2026-10-13', m: __gr.m, items: [{ s: { ID: 's3' }, c: { EnfantID: 'e1', Chauffeur: '1', Lieu: 'Centre X' } }, { s: { ID: 's4' }, c: { EnfantID: 'e2', Chauffeur: '1', Lieu: 'Centre X' } }] }; syncTaxi_(__gr2, { emailChauffeur: 'taxi@x.fr' }, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }, { ID: 'e2', Nom: 'Sara' }])");
 t('taxi : deux enfants, même cours = UNE seule invitation', E2.ctx.__evts.length === 2 && E2.ctx.__evts[1].t === '🚕 Yanis & Sara — 16:00–17:30');
 
+// --- Support : l'administrateur ouvre le compte d'un client ---
+const adm2 = login('admin@x.fr', 'nouveau-mdp-9').data.token;
+const cl1 = A('listerComptes', [], adm2).data.find(c => c.Email === 'famille@x.fr');
+t('support : un client ne peut pas ouvrir le support', A('ouvrirSupport', [cl1.ID], g1.data.token).ok === false);
+const sp = A('ouvrirSupport', [cl1.ID], adm2);
+t('support : jeton + compte du client marqué support', sp.ok && sp.data.compte.Email === 'famille@x.fr' && sp.data.compte.support === true);
+const mo = A('moi', [], sp.data.token);
+t('support : moi() signale le mode support, rôle client', mo.ok && mo.data.support === true && mo.data.Role === 'client');
+t('support : les données du client sont accessibles', A('getData', [], sp.data.token).ok);
+t('support : changement de mot de passe interdit', /interdite/.test(A('changerMotDePasse', ['a', 'nouveau-mdp-xx'], sp.data.token, true).error || ''));
+t('support : invitation interdite', /interdite/.test(A('inviter', ['x@y.fr'], sp.data.token).error || ''));
+t('support : vider la base interdit', /interdite/.test(A('viderBase', [], sp.data.token).error || ''));
+t('support : ne donne pas accès à l\'administration', A('listerComptes', [], sp.data.token).ok === false);
+t('support : ouvrir l\'admin lui-même refusé', A('ouvrirSupport', [A('listerComptes', [], adm2).data[0].ID.replace(/.*/, 'inconnu')], adm2).ok === false);
+t('support : l\'ouverture est journalisée', A('journal', [50], adm2).data.some(j => j.Action === 'support-ouvert'));
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');
