@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.11.1';
+const VERSION = '2026.10.11.2';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -112,7 +112,7 @@ function doPost(e) {
  * Web Apps Apps Script ne savent pas gérer.
  */
 const API_FNS = {
-  getData, saveEnfant, saveCours, saveSeance, deleteSeance, restoreSeance,
+  getData, saveEnfant, saveCours, reglerCours, saveSeance, deleteSeance, restoreSeance,
   savePaiement, deletePaiement, reporterSeance, deleteCours,
   deleteEnfant, listDrive, getEcole, saveEcole, deleteEcole,
   importEcoleDepuisLycee, saveConfig, syncCalendrierManuel, resyncCalendrier,
@@ -689,13 +689,24 @@ function planPeriod_(c, start, depuis) {
 }
 
 /** Crée ou modifie un cours. À la création, génère les séances du 1er mois à partir de `debut`. */
+/** Réglage groupé : applique un champ (chauffeur, lieu) à plusieurs cours d'un coup. */
+function reglerCours(ids, champs) {
+  const permis = { Chauffeur: v => (v ? 1 : 0), Lieu: v => String(v || '').trim() };
+  (ids || []).forEach(id => {
+    const o = {};
+    Object.keys(champs || {}).forEach(k => { if (permis[k]) o[k] = permis[k](champs[k]); });
+    if (Object.keys(o).length) update_('Cours', id, o);
+  });
+  return getData();
+}
 function saveCours(o, debut) {
   if (o.ID) {
     const avant = Object.assign({}, read_('Cours').find(x => String(x.ID) === String(o.ID)) || {}); // copie : l'état d'avant la modification
     update_('Cours', o.ID, o);
     const norm = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).sort().join(',');
-    if (norm(o.Jours) !== norm(avant.Jours) || String(o.Heure || '').trim() !== String(avant.Heure || '').trim()) {
-      reprogrammerSeances_(o.ID, norm(o.Jours) !== norm(avant.Jours));
+    const joursChanges = o.Jours !== undefined && norm(o.Jours) !== norm(avant.Jours);
+    if (joursChanges || (o.Heure !== undefined && String(o.Heure || '').trim() !== String(avant.Heure || '').trim())) {
+      reprogrammerSeances_(o.ID, joursChanges);
     }
   } else {
     o.ID = id_();
@@ -1050,7 +1061,7 @@ function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
     const m = heure.match(/(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})/);
     if (!m) return;
     const date = String(s.Date).slice(0, 10);
-    const k = date + '|' + normMat_(c.Matiere) + '|' + heure;
+    const k = date + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + heure;
     (groupes[k] = groupes[k] || { date: date, m: m, items: [] }).items.push({ s: s, c: c });
   });
   const uniq = a => a.filter((v, i) => v && a.indexOf(v) === i);
@@ -1116,19 +1127,22 @@ function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
 function syncTaxi_(gr, cfg, cal, calSync, enfants) {
   const email = String(cfg.emailChauffeur || '').trim();
   if (!email) return;
-  gr.items.forEach(x => {
-    const c = x.c, key = 'taxi_' + x.s.ID;
-    if (['1', 'true', 'oui'].indexOf(String(c.Chauffeur).toLowerCase()) < 0 || calSync[key]) return;
-    const m = gr.m, dateBase = new Date(gr.date + 'T00:00');
-    const start = new Date(dateBase); start.setHours(+m[1], +m[2], 0, 0);
-    const end = new Date(dateBase); end.setHours(+m[3], +m[4], 0, 0);
-    const nom = (enfants.find(e => String(e.ID) === String(c.EnfantID)) || {}).Nom || '';
-    const hh = d => ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    const opts = Object.assign({ guests: email, sendInvites: true }, lieuOpts_(c));
-    const event = cal.createEvent('🚕 ' + nom + ' — ' + hh(start) + '–' + hh(end), start, end, opts);
-    ['setGuestsCanSeeGuests', 'setGuestsCanInviteOthers', 'setGuestsCanModify'].forEach(f => { try { event[f](false); } catch (e) { /* facultatif */ } });
-    calSyncSet_(calSync, key, event.getId());
-  });
+  const oui = x => ['1', 'true', 'oui'].indexOf(String(x.c.Chauffeur).toLowerCase()) >= 0;
+  const items = gr.items.filter(oui);
+  if (!items.length) return;
+  const ids = items.map(x => String(x.s.ID)).sort();
+  const key = ids.length === 1 ? 'taxi_' + ids[0] : 'taxiG_' + ids.join('+');
+  if (calSync[key] || ids.some(i => calSync['taxi_' + i])) return;
+  const m = gr.m, dateBase = new Date(gr.date + 'T00:00');
+  const start = new Date(dateBase); start.setHours(+m[1], +m[2], 0, 0);
+  const end = new Date(dateBase); end.setHours(+m[3], +m[4], 0, 0);
+  const noms = items.map(x => (enfants.find(e => String(e.ID) === String(x.c.EnfantID)) || {}).Nom || '').filter((v, i, a) => v && a.indexOf(v) === i);
+  const hh = d => ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  const lieux = items.map(x => String(x.c.Lieu || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i);
+  const opts = Object.assign({ guests: email, sendInvites: true }, lieux.length === 1 ? { location: lieux[0] } : {});
+  const event = cal.createEvent('🚕 ' + noms.join(' & ') + ' — ' + hh(start) + '–' + hh(end), start, end, opts);
+  ['setGuestsCanSeeGuests', 'setGuestsCanInviteOthers', 'setGuestsCanModify'].forEach(f => { try { event[f](false); } catch (e) { /* facultatif */ } });
+  calSyncSet_(calSync, key, event.getId());
 }
 
 /** Premier jour de cours (jours habituels du cours) à partir de `from` (yyyy-MM-dd, inclus). */
@@ -1172,7 +1186,7 @@ function syncPaiementsVersAgenda_(cfg, deadline) {
     const due = premierJourCours_(c, end);
     const payeProchain = paiements.some(p => String(p.CoursID) === String(c.ID) && pstart_(p) >= addDays_(end, -7));
     if (payeProchain || due > addDays_(t, 45)) return;
-    const k = due + '|' + normMat_(c.Matiere) + '|' + String(c.Heure || '');
+    const k = due + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + String(c.Heure || '');
     (groupes[k] = groupes[k] || { due: due, items: [] }).items.push({ c: c, prix: prix, cur: cur, end: end });
   });
 

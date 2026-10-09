@@ -208,6 +208,8 @@ t('taxi : aucun détail (matière, prof, prix) dans l\'événement', ev0 && !/Ma
 t('taxi : le chauffeur ne voit pas les autres invités et ne peut rien modifier', ev0 && ev0.g.join() === 'setGuestsCanSeeGuests=false,setGuestsCanInviteOthers=false,setGuestsCanModify=false');
 E2.run("syncTaxi_(__gr, { emailChauffeur: 'taxi@x.fr' }, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }])");
 t('taxi : pas de doublon à la resynchronisation', E2.ctx.__evts.length === 1);
+E2.run("var __gr2 = { date: '2026-10-13', m: __gr.m, items: [{ s: { ID: 's3' }, c: { EnfantID: 'e1', Chauffeur: '1', Lieu: 'Centre X' } }, { s: { ID: 's4' }, c: { EnfantID: 'e2', Chauffeur: '1', Lieu: 'Centre X' } }] }; syncTaxi_(__gr2, { emailChauffeur: 'taxi@x.fr' }, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }, { ID: 'e2', Nom: 'Sara' }])");
+t('taxi : deux enfants, même cours = UNE seule invitation', E2.ctx.__evts.length === 2 && E2.ctx.__evts[1].t === '🚕 Yanis & Sara — 16:00–17:30');
 
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
