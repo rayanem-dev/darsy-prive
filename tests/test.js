@@ -286,6 +286,11 @@ t('veille : cours à 8h00 → alerte 20h00 la veille (720 min avant)', E2.ctx.__
 E2.run("__mn.length = 0; addReminders_(__evV(16, 30), { veille: true, matin: true, uneHeure: true }, true)");
 t('veille : les autres alertes (matin 7h, 1 h avant) ne changent pas', E2.ctx.__mn.slice().sort((a, b) => a - b).join() === '60,570,1230');
 
+// --- Nom de la famille modifiable ---
+const rn = A('renommer', ['Famille Benali'], fc.data.token);
+t('renommer : le nom du compte change', rn.ok && rn.data.Nom === 'Famille Benali' && A('moi', [], fc.data.token).data.Nom === 'Famille Benali');
+t('renommer : nom trop court refusé', A('renommer', ['x'], fc.data.token).ok === false);
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');

@@ -235,6 +235,14 @@ function moi(compte) {
   if (compte._support) v.support = true;
   return v;
 }
+/** Le titulaire (ou un membre, ou le chauffeur) change le nom affiché de son compte (ex. le nom de la famille). */
+function renommer(compte, nom) {
+  nom = String(nom || '').trim().replace(/\s+/g, ' ');
+  if (nom.length < 2 || nom.length > 80) throw new Error('Nom obligatoire (2 à 80 caractères).');
+  majCompte_(compte.ID, { Nom: nom });
+  journaliser_('renommer', compte.ID, nom);
+  return moi(Object.assign({}, trouverParId_(compte.ID), compte._support ? { _support: true } : {}));
+}
 function changerMotDePasse(compte, ancien, nouveau) {
   verifierMdpFort_(nouveau);
   if (!compte.Hash || !egal_(hashMdp_(compte.Sel, String(ancien || '')), compte.Hash)) throw new Error('Mot de passe actuel incorrect.');
@@ -592,7 +600,7 @@ const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, ins
 const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accepterInvitation: 1, appliquerReinit: 1 }; // jamais de mot de passe dans une URL
 // Un compte « chauffeur » n'accède qu'à son espace (jamais aux données de la famille).
 const CHAUFFEUR_FNS = { espaceChauffeur: (...a) => espaceChauffeur(...a) };
-const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
+const COMPTE_FNS = { moi: moi, renommer: renommer, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
 const ADMIN_FNS = {
   listerComptes, statistiques, parametres, definirInscription, creerCompte, validerCompte, refuserCompte, suspendreCompte,
   reactiverCompte, prolongerCompte, modifierCompte, reinitialiserMotDePasse, ouvrirSupport, supprimerCompte, journal, interfaceAdmin
@@ -657,7 +665,7 @@ function installer() {
   else ajouterCompte_({ ID: Utilities.getUuid().slice(0, 8), Email: normEmail_(a.adminEmail), Nom: 'Administrateur', Sel: sel, Hash: hash, Role: 'admin', Statut: 'actif', Plan: 'admin', CreeLe: new Date().toISOString(), Jeton: '0' });
   let msg = 'Administrateur prêt : ' + a.adminEmail + '.';
   if (a.famille && a.famille.email && !trouverParEmail_(a.famille.email)) {
-    creerCompte({ Nom: 'Famille (compte d\'origine)', Email: a.famille.email, MotDePasse: a.famille.motDePasse, Plan: 'gratuit', SheetID: LEGACY_SS_ID, AgendaID: LEGACY_CAL_ID, EcoleID: LEGACY_ECOLE_ID, Legacy: true });
+    creerCompte({ Nom: 'Ma famille', Email: a.famille.email, MotDePasse: a.famille.motDePasse, Plan: 'gratuit', SheetID: LEGACY_SS_ID, AgendaID: LEGACY_CAL_ID, EcoleID: LEGACY_ECOLE_ID, Legacy: true });
     msg += ' Compte famille migré (données conservées).';
   }
   msg += ' Pense à EFFACER les mots de passe du bloc INSTALL.';
