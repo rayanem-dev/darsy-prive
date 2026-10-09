@@ -197,6 +197,9 @@ t('oubli : limité à 3 demandes par heure', A('demanderReinit',['famille@x.fr',
 E2.ctx.__evts = [];
 E2.run("var __cal = { createEvent: function (t, d, f, o) { var ev = { t: t, o: o, g: [], getId: function () { return 'ev' + __evts.length; } }; ['setGuestsCanSeeGuests','setGuestsCanInviteOthers','setGuestsCanModify'].forEach(function (k) { ev[k] = function (v) { ev.g.push(k + '=' + v); }; }); __evts.push(ev); return ev; } }");
 E2.run("var __cs = {}; var __gr = { date: '2026-10-12', m: '16:00-17:30'.match(/(\\d{1,2}):(\\d{2})-(\\d{1,2}):(\\d{2})/), items: [{ s: { ID: 's1' }, c: { EnfantID: 'e1', Chauffeur: '1', Lieu: 'Centre X', Matiere: 'Maths', Prof: 'M. Secret', PrixMois: 9999 } }, { s: { ID: 's2' }, c: { EnfantID: 'e1', Chauffeur: '', Lieu: 'Ailleurs' } }] };");
+E2.run("var __ech = []; var __calKO = { createEvent: function () { throw new Error('Pas de droit sur cet agenda'); } };");
+E2.run("syncTaxi_(__gr, { emailChauffeur: 'taxi@x.fr' }, __calKO, {}, [{ ID: 'e1', Nom: 'Yanis' }], __ech)");
+t('taxi : une erreur Google est remontée (pas silencieuse)', E2.ctx.__ech.length === 1 && /Pas de droit/.test(E2.ctx.__ech[0]));
 E2.run("calSyncSet_ = function (m, k, id) { m[k] = id; };");
 E2.run("syncTaxi_(__gr, {}, __cal, __cs, [{ ID: 'e1', Nom: 'Yanis' }])");
 t('taxi : sans e-mail du chauffeur, rien n\'est créé', E2.ctx.__evts.length === 0);

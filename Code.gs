@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.12.3';
+const VERSION = '2026.10.12.4';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -112,7 +112,7 @@ function doPost(e) {
  * Web Apps Apps Script ne savent pas gérer.
  */
 const API_FNS = {
-  getData, saveEnfant, saveCours, reglerCours, saveSeance, deleteSeance, restoreSeance,
+  getData, saveEnfant, saveCours, reglerCours, testerChauffeur, saveSeance, deleteSeance, restoreSeance,
   savePaiement, deletePaiement, reporterSeance, deleteCours,
   deleteEnfant, listDrive, getEcole, saveEcole, deleteEcole,
   importEcoleDepuisLycee, saveConfig, syncCalendrierManuel, resyncCalendrier,
@@ -1044,6 +1044,8 @@ function syncEcoleVersAgenda_(cfg, horizonJours, deadline) {
 /** Crée les événements manquants pour les séances de cours particuliers "Prévue" à venir.
  *  Même date + même matière + même horaire pour plusieurs enfants = UN SEUL événement, intitulé "Enfants". */
 function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
+  const echecsTaxi = [];
+  let nTaxi = 0;
   const cours = read_('Cours');
   const enfants = read_('Enfants');
   const cal = familleCal_();
@@ -1069,7 +1071,7 @@ function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
   for (const k of Object.keys(groupes).sort()) {
     if (Date.now() > deadline) { more = true; break; }
     const gr = groupes[k];
-    syncTaxi_(gr, cfg, cal, calSync, enfants);
+    nTaxi += syncTaxi_(gr, cfg, cal, calSync, enfants, echecsTaxi);
     const ids = gr.items.map(x => String(x.s.ID)).sort();
     const key = ids.length === 1 ? 'cours_' + ids[0] : 'coursG_' + ids.join('+');
     if (calSync[key] || gr.items.some(x => calSync['cours_' + x.s.ID])) continue;
@@ -1118,21 +1120,21 @@ function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
       }
     }
   }
-  return { n, more, echecs: [] };
+  return { n: n + nTaxi, more, echecs: echecsTaxi };
 }
 
 /** Chauffeur de taxi : pour chaque séance d'un cours marqué « 🚕 chauffeur », crée un petit événement à part
  *  (prénom + heure + lieu, RIEN d'autre) où le chauffeur est INVITÉ. Il le reçoit dans son Google Agenda
  *  sans aucun accès à l'agenda Famille ni à l'appli. Aucun effet sans e-mail du chauffeur. */
-function syncTaxi_(gr, cfg, cal, calSync, enfants) {
+function syncTaxi_(gr, cfg, cal, calSync, enfants, echecs) {
   const email = String(cfg.emailChauffeur || '').trim();
-  if (!email) return;
+  if (!email) return 0;
   const oui = x => ['1', 'true', 'oui'].indexOf(String(x.c.Chauffeur).toLowerCase()) >= 0;
   const items = gr.items.filter(oui);
-  if (!items.length) return;
+  if (!items.length) return 0;
   const ids = items.map(x => String(x.s.ID)).sort();
   const key = ids.length === 1 ? 'taxi_' + ids[0] : 'taxiG_' + ids.join('+');
-  if (calSync[key] || ids.some(i => calSync['taxi_' + i])) return;
+  if (calSync[key] || ids.some(i => calSync['taxi_' + i])) return 0;
   const m = gr.m, dateBase = new Date(gr.date + 'T00:00');
   const start = new Date(dateBase); start.setHours(+m[1], +m[2], 0, 0);
   const end = new Date(dateBase); end.setHours(+m[3], +m[4], 0, 0);
@@ -1140,9 +1142,34 @@ function syncTaxi_(gr, cfg, cal, calSync, enfants) {
   const hh = d => ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   const lieux = items.map(x => String(x.c.Lieu || '').trim()).filter((v, i, a) => v && a.indexOf(v) === i);
   const opts = Object.assign({ guests: email, sendInvites: true }, lieux.length === 1 ? { location: lieux[0] } : {});
-  const event = cal.createEvent('🚕 ' + noms.join(' & ') + ' — ' + hh(start) + '–' + hh(end), start, end, opts);
+  let event;
+  try { event = cal.createEvent('🚕 ' + noms.join(' & ') + ' — ' + hh(start) + '–' + hh(end), start, end, opts); }
+  catch (e) { if (echecs) echecs.push('🚕 ' + gr.date + ' ' + noms.join(' & ') + ' : ' + ((e && e.message) || e)); return 0; }
   ['setGuestsCanSeeGuests', 'setGuestsCanInviteOthers', 'setGuestsCanModify'].forEach(f => { try { event[f](false); } catch (e) { /* facultatif */ } });
   calSyncSet_(calSync, key, event.getId());
+  return 1;
+}
+
+/** Diagnostic du chauffeur (bouton « Tester l'envoi » des Réglages) : dit ce qui est configuré et envoie tout de suite
+ *  une invitation de test, pour voir si Google l'envoie vraiment (et sinon pourquoi). */
+function testerChauffeur() {
+  const email = String(getConfig().emailChauffeur || '').trim();
+  const coches = read_('Cours').filter(c => ['1', 'true', 'oui'].indexOf(String(c.Chauffeur).toLowerCase()) >= 0);
+  const todayStr = fmt_(new Date()), limiteStr = fmt_(new Date(Date.now() + 30 * 86400000));
+  const ids = coches.map(c => String(c.ID));
+  const avenir = read_('Sessions').filter(s => s.Statut === 'Prévue' && ids.indexOf(String(s.CoursID)) >= 0 && String(s.Date).slice(0, 10) >= todayStr && String(s.Date).slice(0, 10) <= limiteStr).length;
+  const calSync = chargerCalSync_();
+  const envoyees = Object.keys(calSync).filter(k => /^taxiG?_/.test(k)).length;
+  const r = { email: email, coursCoches: coches.length, seancesAVenir: avenir, invitationsDejaCreees: envoyees, test: null };
+  if (!email) { r.test = 'Aucun e-mail du chauffeur enregistré.'; return r; }
+  const start = new Date(Date.now() + 10 * 60 * 1000), end = new Date(Date.now() + 25 * 60 * 1000);
+  try {
+    const ev = familleCal_().createEvent('🚕 Test Darsy+ — invitation chauffeur', start, end, { guests: email, sendInvites: true });
+    ['setGuestsCanSeeGuests', 'setGuestsCanInviteOthers', 'setGuestsCanModify'].forEach(f => { try { ev[f](false); } catch (e) { /* facultatif */ } });
+    r.test = 'ok';
+    r.heure = Utilities.formatDate(start, Session.getScriptTimeZone(), 'HH:mm');
+  } catch (e) { r.test = 'Échec : ' + ((e && e.message) || e); }
+  return r;
 }
 
 /** Premier jour de cours (jours habituels du cours) à partir de `from` (yyyy-MM-dd, inclus). */
@@ -1263,7 +1290,7 @@ function syncCalendrier() {
 }
 function syncCalendrierInterne_() {
   const cfg = getConfig();
-  if (!cfg.veille && !cfg.matin && !cfg.uneHeure && !cfg.ecoleAgenda && !cfg.alertePaiement) return { n: 0, more: false };
+  if (!cfg.veille && !cfg.matin && !cfg.uneHeure && !cfg.ecoleAgenda && !cfg.alertePaiement && !cfg.emailChauffeur) return { n: 0, more: false };
   const deadline = Date.now() + 4.5 * 60 * 1000; // marge de sécurité sous la limite de 6 min
   return syncToutVersAgenda_(cfg, deadline);
 }
@@ -1290,7 +1317,7 @@ function resyncCalendrierInterne_() {
   if (i < rows.length) return { n: 0, more: true }; // pas fini de nettoyer, relance "Tout resynchroniser"
 
   const cfg = getConfig();
-  if (!cfg.veille && !cfg.matin && !cfg.uneHeure && !cfg.ecoleAgenda && !cfg.alertePaiement) return { n: 0, more: false };
+  if (!cfg.veille && !cfg.matin && !cfg.uneHeure && !cfg.ecoleAgenda && !cfg.alertePaiement && !cfg.emailChauffeur) return { n: 0, more: false };
   return syncToutVersAgenda_(cfg, deadline);
 }
 
