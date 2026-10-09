@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.13.4';
+const VERSION = '2026.10.13.5';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -1231,21 +1231,36 @@ function paiementsChauffeur_() {
 /** Trajets enrichis de leur état (fait ou prévu, payé ou non) sur une période, avec les totaux pour un tarif donné. */
 function etatChauffeur_(du, au) {
   const paies = paiementsChauffeur_(), payes = {};
-  paies.forEach(p => p.Cles.forEach(k => { payes[k] = true; }));
+  paies.forEach(p => p.Cles.forEach(k => { payes[k] = p.Date; }));
   const tarif = Number(configBrute_().tarifTrajet) || 0;
-  const trajets = trajetsChauffeur_(du, au).map(t => Object.assign({}, t, { paye: !!payes[t.cle] && t.faite }));
+  const trajets = trajetsChauffeur_(du, au).map(t => Object.assign({}, t, { paye: !!payes[t.cle] && t.faite, payeLe: t.faite && payes[t.cle] ? payes[t.cle] : '' }));
   return { tarif: tarif, trajets: trajets, paiements: paies };
+}
+/** Bilan d'un mois : trajets effectués, payés, reste à payer (tout ce qui est fait et pas payé), à venir et total prévu. */
+function bilanChauffeur_(e, mois, auj) {
+  const m = (l) => ({ n: l.length, montant: l.length * e.tarif });
+  const duMois = e.trajets.filter(x => x.date.slice(0, 7) === mois);
+  return {
+    effectues: m(duMois.filter(x => x.faite)),
+    payes: m(duMois.filter(x => x.paye)),
+    reste: m(e.trajets.filter(x => x.faite && !x.paye)),
+    aVenir: m(duMois.filter(x => !x.faite && x.date >= auj)),
+    prevu: m(duMois)
+  };
 }
 /** Résumé pour le tableau de bord de la famille (null si aucun cours n'utilise le chauffeur et aucun tarif n'est réglé). */
 function resumeChauffeur_() {
   const t = fmt_(new Date()), deb = debutSemaine_(t), finSem = addDays_(deb, 6), mois = t.slice(0, 7);
-  const e = etatChauffeur_(addDays_(t, -90), addDays_(t, 45));
+  const e = etatChauffeur_(addDays_(t, -90), addDays_(t, 62));
   if (!e.trajets.length && !e.paiements.length && !e.tarif) return null;
   const dus = e.trajets.filter(x => x.faite && !x.paye);
   const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
   const reste = e.trajets.filter(x => !x.faite && x.date >= t && x.date.slice(0, 7) === mois);
+  const bilan = bilanChauffeur_(e, mois, t);
   return {
     tarif: e.tarif,
+    mois: bilan,
+    aPrevoir: { n: bilan.reste.n + bilan.aVenir.n, montant: bilan.reste.montant + bilan.aVenir.montant, dus: bilan.reste, aVenir: bilan.aVenir },
     aPayer: { n: dus.length, montant: dus.length * e.tarif },
     semaine: { n: sem.length, faits: sem.filter(x => x.faite).length, montant: sem.length * e.tarif },
     aVenirMois: { n: reste.length, montant: reste.length * e.tarif },
@@ -1274,11 +1289,11 @@ function supprimerPaiementChauffeur(id) { delete_('ChauffeurPaie', id); return g
 /** Espace du chauffeur (compte de rôle « chauffeur ») : ses trajets, ses gains, ce qu'il a reçu. Rien d'autre de la famille. */
 function espaceChauffeur(compte) {
   const t = fmt_(new Date()), deb = debutSemaine_(t), finSem = addDays_(deb, 6), mois = t.slice(0, 7);
-  const e = etatChauffeur_(addDays_(t, -60), addDays_(t, 30));
+  const e = etatChauffeur_(addDays_(t, -60), addDays_(t, 62));
   const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
   const dus = e.trajets.filter(x => x.faite && !x.paye);
   const proprio = trouverParId_(compte.ParentID) || {};
-  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, paye: x.paye });
+  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, paye: x.paye, payeLe: x.payeLe || '' });
   return {
     de: proprio.Nom || '', tarif: e.tarif, aujourdhui: t, semaine: { debut: deb, fin: finSem },
     totaux: {
@@ -1287,6 +1302,7 @@ function espaceChauffeur(compte) {
       recuMois: e.paiements.filter(p => p.Date.slice(0, 7) === mois).reduce((a, p) => a + p.Montant, 0),
       recuTotal: e.paiements.reduce((a, p) => a + p.Montant, 0)
     },
+    mois: bilanChauffeur_(e, mois, t),
     cetteSemaine: sem.map(vue),
     aVenir: e.trajets.filter(x => x.date > finSem).slice(0, 30).map(vue),
     recents: e.trajets.filter(x => x.date < deb).slice(-30).reverse().map(vue),

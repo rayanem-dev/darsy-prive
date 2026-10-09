@@ -267,9 +267,14 @@ t('chauffeur : son espace (trajets, gains, à recevoir)', esp.ok && esp.data.tar
 t('chauffeur : il voit prénom, heure, lieu', JSON.stringify(esp.data.recents.concat(esp.data.cetteSemaine)).includes('Leila') && JSON.stringify(esp.data).includes('Centre X'));
 t('chauffeur : il ne voit ni prix de cours ni matière ni prof', !/2000|Musique|Lamri/.test(JSON.stringify(esp.data)));
 // paiement du chauffeur
+const avantPaie = A('espaceChauffeur', [], tc).data;
+t('chauffeur : bilan du mois (effectués, payés, reste, à venir, prévu)', avantPaie.mois && avantPaie.mois.reste.n === nbTrajets && avantPaie.mois.reste.montant === nbTrajets * 300 && avantPaie.mois.payes.n === 0 && typeof avantPaie.mois.aVenir.n === 'number' && avantPaie.mois.prevu.n >= avantPaie.mois.effectues.n);
+t('chauffeur : prévisions pour la famille (reste + à venir)', A('getData', [], tf).data.chauffeur.aPrevoir.montant === A('getData', [], tf).data.chauffeur.aPrevoir.dus.montant + A('getData', [], tf).data.chauffeur.aPrevoir.aVenir.montant);
 const pay = A('payerChauffeur', [depuis, iso(auj)], tf);
 t('chauffeur : « Payer le chauffeur » enregistre le paiement', pay.ok && pay.data.chauffeur.aPayer.n === 0 && pay.data.chauffeur.payeMois === nbTrajets * 300);
 t('chauffeur : le chauffeur voit « payé »', A('espaceChauffeur', [], tc).data.totaux.aRecevoir === 0 && A('espaceChauffeur', [], tc).data.totaux.recuTotal === nbTrajets * 300);
+const apres = A('espaceChauffeur', [], tc).data, tousTrajets = apres.recents.concat(apres.cetteSemaine);
+t('chauffeur : chaque trajet payé affiche sa date de paiement', tousTrajets.filter(x => x.faite).every(x => x.paye && x.payeLe === iso(auj)) && apres.mois.reste.n === 0);
 t('chauffeur : pas de double paiement', A('payerChauffeur', [depuis, iso(auj)], tf).ok === false);
 t('chauffeur : le chauffeur ne peut pas payer ni inviter', A('payerChauffeur', [depuis, iso(auj)], tc).ok === false && A('inviter', ['x@y.fr'], tc).ok === false);
 A('supprimerPaiementChauffeur', [pay.data.chauffeur.paiements[0].ID], tf);
