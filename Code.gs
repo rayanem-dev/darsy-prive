@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.13.5';
+const VERSION = '2026.10.13.6';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -1406,6 +1406,32 @@ function syncPaiementsVersAgenda_(cfg, deadline) {
   return { n, more, echecs: [] };
 }
 
+/** Ménage de l'agenda : retire les événements créés par Darsy+ dont la date est passée (alertes mortes). L'historique des séances
+ *  reste dans l'appli ; seuls les événements suivis dans « CalSync » sont touchés, jamais les autres événements de l'agenda. */
+const MENAGE_MAX_PAR_PASSAGE = 60;
+function nettoyerAgendaPasse_(deadline) {
+  const today = fmt_(new Date()), dates = {};
+  read_('Sessions').forEach(x => { dates[String(x.ID)] = String(x.Date).slice(0, 10); });
+  let n = 0, reste = false;
+  const lignes = read_('CalSync');
+  for (let i = 0; i < lignes.length; i++) {
+    const r = lignes[i], k = String(r.Cle);
+    let date = '';
+    let m = k.match(/^(?:ecoleG|pay)_.+_(\d{4}-\d{2}-\d{2})$/);
+    if (m) date = m[1];
+    else if ((m = k.match(/^(?:cours|coursFin|taxi)G?_(.+)$/))) {
+      const ds = m[1].split('+').map(id => dates[id]).filter(Boolean).sort();
+      if (ds.length) date = ds[ds.length - 1];
+    }
+    if (!date || date >= today) continue;
+    if (n >= MENAGE_MAX_PAR_PASSAGE || Date.now() > deadline) { reste = true; break; }
+    try { const ev = getEvenementParId_(r.EventId); if (ev) ev.deleteEvent(); } catch (e) { /* déjà supprimé à la main */ }
+    delete_('CalSync', k);
+    n++;
+  }
+  return { n: n, more: reste };
+}
+
 /** Lycée + séances + paiements, dans la limite de temps `deadline`. */
 function syncToutVersAgenda_(cfg, deadline) {
   const r1 = syncEcoleVersAgenda_(cfg, 10, deadline);
@@ -1413,7 +1439,10 @@ function syncToutVersAgenda_(cfg, deadline) {
   const r2 = syncCoursVersAgenda_(cfg, 30, deadline);
   if (r2.more) return { n: r1.n + r2.n, more: true, echecs: r1.echecs.concat(r2.echecs) };
   const r3 = syncPaiementsVersAgenda_(cfg, deadline);
-  return { n: r1.n + r2.n + r3.n, more: r3.more, echecs: r1.echecs.concat(r2.echecs, r3.echecs) };
+  if (r3.more) return { n: r1.n + r2.n + r3.n, more: true, echecs: r1.echecs.concat(r2.echecs, r3.echecs) };
+  let nettoyes = 0, encore = false;
+  try { const r4 = nettoyerAgendaPasse_(deadline); nettoyes = r4.n; encore = r4.more; } catch (e) { /* le ménage ne bloque jamais la synchronisation */ }
+  return { n: r1.n + r2.n + r3.n, nettoyes: nettoyes, more: encore, echecs: r1.echecs.concat(r2.echecs, r3.echecs) };
 }
 
 /**

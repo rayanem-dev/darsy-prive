@@ -296,6 +296,15 @@ const rn = A('renommer', ['Famille Benali'], fc.data.token);
 t('renommer : le nom du compte change', rn.ok && rn.data.Nom === 'Famille Benali' && A('moi', [], fc.data.token).data.Nom === 'Famille Benali');
 t('renommer : nom trop court refusé', A('renommer', ['x'], fc.data.token).ok === false);
 
+// --- Ménage de l'agenda : les événements passés (alertes mortes) sont retirés, jamais les futurs ---
+E2.run(`var __del = [], __ev = [], __sv = { r: read_, d: delete_, g: getEvenementParId_ };
+read_ = function (n) { return n === 'Sessions' ? [{ ID: 'a', Date: '2020-01-01' }, { ID: 'b', Date: '2999-01-01' }] : [{ Cle: 'cours_a', EventId: 'e1' }, { Cle: 'cours_b', EventId: 'e2' }, { Cle: 'pay_x_2020-01-01', EventId: 'e3' }, { Cle: 'pay_x_2999-01-01', EventId: 'e4' }, { Cle: 'taxi_a', EventId: 'e5' }, { Cle: 'coursFinG_a+b', EventId: 'e6' }, { Cle: 'inconnue_z', EventId: 'e7' }]; };
+delete_ = function (n, k) { __del.push(k); };
+getEvenementParId_ = function (id) { return { deleteEvent: function () { __ev.push(id); } }; };`);
+const nett = E2.run('nettoyerAgendaPasse_(Date.now() + 60000)');
+t('ménage agenda : seuls les événements passés sont supprimés', nett.n === 3 && E2.ctx.__del.slice().sort().join() === 'cours_a,pay_x_2020-01-01,taxi_a' && E2.ctx.__ev.slice().sort().join() === 'e1,e3,e5');
+E2.run('read_ = __sv.r; delete_ = __sv.d; getEvenementParId_ = __sv.g;');
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');
