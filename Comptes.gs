@@ -231,6 +231,7 @@ function moi(compte) {
   v.sujets = String(p.Legacy) === '1';
   if (compte.ParentID) { v.membre = true; v.de = p.Nom; v.Plan = p.Plan; v.Expiration = p.Expiration; v.SheetID = p.SheetID; }
   v.invitationsMax = MAX_INVITES;
+  if (compte.Role === 'chauffeur') v.chauffeur = true;
   if (compte._support) v.support = true;
   return v;
 }
@@ -251,10 +252,11 @@ function appUrl_() { return props_().getProperty('APP_URL') || 'https://rayanem-
 function echapperHtml_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function exigerTitulaire_(c) { if (c.Role !== 'client' || c.ParentID) throw new Error('Seul le titulaire du compte peut inviter.'); }
 function membresDe_(id) { return lireComptes_().filter(c => String(c.ParentID) === String(id) && c.Statut !== 'supprime'); }
-function vueMembre_(c) { return { ID: c.ID, Email: c.Email, Nom: c.Nom || '', Statut: c.Statut === 'invite' ? 'invite' : 'actif', CreeLe: c.CreeLe }; }
+function vueMembre_(c) { return { ID: c.ID, Email: c.Email, Nom: c.Nom || '', Statut: c.Statut === 'invite' ? 'invite' : 'actif', CreeLe: c.CreeLe, Role: c.Role }; }
 function invitations(compte) {
   exigerTitulaire_(compte);
-  return { max: MAX_INVITES, membres: membresDe_(compte.ID).map(vueMembre_) };
+  const tous = membresDe_(compte.ID);
+  return { max: MAX_INVITES, membres: tous.filter(c => c.Role !== 'chauffeur').map(vueMembre_), chauffeurs: tous.filter(c => c.Role === 'chauffeur').map(vueMembre_) };
 }
 const TEXTES_INVITATION = {
   fr: { dir: 'ltr', sujet: n => n + ' t\'invite à rejoindre sa famille sur Darsy+', titre: 'Tu es invité(e) 🎉',
@@ -270,9 +272,21 @@ const TEXTES_INVITATION = {
     p2: 'With your access you see the same lessons and payments, and you can tick off completed lessons.',
     bouton: 'Accept the invitation', aide: 'The link opens a page where you choose your password.', lien: 'If the button does not work, copy this link into your browser:', pied: n => 'If you do not know ' + n + ', simply ignore this message.' }
 };
+const TEXTES_CHAUFFEUR = {
+  fr: { sujet: n => n + ' te donne accès à tes trajets sur Darsy+', titre: 'Ton espace chauffeur 🚕',
+    p1: n => '<b>' + n + '</b> te donne accès à ton espace <b>chauffeur</b> sur <b>Darsy+</b>.',
+    p2: 'Tu y vois les trajets à faire (heure, prénom, lieu), ce que tu vas gagner cette semaine et si tu as été payé. Tu ne vois rien d\'autre.' },
+  ar: { sujet: n => n + ' يمنحك الوصول إلى رحلاتك على Darsy+', titre: '🚕 فضاء السائق الخاص بك',
+    p1: n => '<b>' + n + '</b> يمنحك الوصول إلى فضاء <b>السائق</b> على <b>Darsy+</b>.',
+    p2: 'سترى فيه الرحلات المطلوبة (الوقت والاسم والمكان) وما ستكسبه هذا الأسبوع وهل تم دفع مستحقاتك. لن ترى أي شيء آخر.' },
+  en: { sujet: n => n + ' gives you access to your trips on Darsy+', titre: 'Your driver space 🚕',
+    p1: n => '<b>' + n + '</b> gives you access to your <b>driver</b> space on <b>Darsy+</b>.',
+    p2: 'You see the trips to do (time, first name, place), what you will earn this week and whether you have been paid. Nothing else.' }
+};
 /** E-mail d'invitation en HTML (mise en page par tableaux, couleurs de Darsy+). */
-function emailInvitation_(proprio, lien, langue) {
-  const t = TEXTES_INVITATION[langue] || TEXTES_INVITATION.fr, nom = echapperHtml_(proprio.Nom), al = t.dir === 'rtl' ? 'right' : 'left';
+function emailInvitation_(proprio, lien, langue, role) {
+  const base = TEXTES_INVITATION[langue] || TEXTES_INVITATION.fr,
+    t = role === 'chauffeur' ? Object.assign({}, base, TEXTES_CHAUFFEUR[langue] || TEXTES_CHAUFFEUR.fr) : base, nom = echapperHtml_(proprio.Nom), al = t.dir === 'rtl' ? 'right' : 'left';
   const html = '<!DOCTYPE html><html lang="' + (TEXTES_INVITATION[langue] ? langue : 'fr') + '" dir="' + t.dir + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
     + '<body style="margin:0;padding:0;background:#f5f6fa;font-family:Arial,Helvetica,sans-serif;color:#1f2430;">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6fa;"><tr><td align="center" style="padding:18px 8px;">'
@@ -298,7 +312,7 @@ function autoriserMail() {
 }
 function envoyerInvitation_(proprio, membre, langue) {
   const lien = appUrl_() + '?invitation=' + membre.Invitation;
-  const m = emailInvitation_(proprio, lien, langue);
+  const m = emailInvitation_(proprio, lien, langue, membre.Role);
   try {
     MailApp.sendEmail({ to: membre.Email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: 'Darsy+', replyTo: proprio.Email });
   } catch (e) {
@@ -306,18 +320,20 @@ function envoyerInvitation_(proprio, membre, langue) {
     throw new Error('L\'e-mail n\'a pas pu être envoyé : ' + String((e && e.message) || e));
   }
 }
-function inviter(compte, email, langue, nom) {
+function inviter(compte, email, langue, nom, role) {
+  role = role === 'chauffeur' ? 'chauffeur' : 'client';
   exigerTitulaire_(compte);
   if (etatCompte_(compte) !== 'actif') throw new Error('Ton abonnement doit être actif pour inviter.');
   email = normEmail_(email);
   if (!emailValide_(email)) throw new Error('E-mail invalide.');
   if (email === normEmail_(compte.Email)) throw new Error('C\'est déjà ton adresse.');
   if (trouverParEmail_(email)) throw new Error('Un compte existe déjà avec cet e-mail.');
-  if (membresDe_(compte.ID).length >= MAX_INVITES) throw new Error('Tu as atteint le maximum de ' + MAX_INVITES + ' invitations.');
+  const deja = membresDe_(compte.ID);
+  if (role === 'chauffeur' ? deja.filter(c => c.Role === 'chauffeur').length >= 2 : deja.filter(c => c.Role !== 'chauffeur').length >= MAX_INVITES) throw new Error(role === 'chauffeur' ? 'Deux chauffeurs au maximum.' : 'Tu as atteint le maximum de ' + MAX_INVITES + ' invitations.');
   const cle = 'env_' + compte.ID, n = Number(cache_().get(cle) || 0);
   if (n >= MAX_ENVOIS_HEURE) throw new Error('Trop d\'invitations envoyées : réessaie plus tard.');
   cache_().put(cle, String(n + 1), 3600);
-  const m = { ID: Utilities.getUuid().slice(0, 8), Email: email, Nom: String(nom || '').trim().slice(0, 80), Sel: '', Hash: '', Role: 'client', Statut: 'invite', Plan: 'invité', ParentID: compte.ID,
+  const m = { ID: Utilities.getUuid().slice(0, 8), Email: email, Nom: String(nom || '').trim().slice(0, 80), Sel: '', Hash: '', Role: role, Statut: 'invite', Plan: role === 'chauffeur' ? 'chauffeur' : 'invité', ParentID: compte.ID,
     Invitation: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40), CreeLe: new Date().toISOString(), Jeton: '0' };
   ajouterCompte_(m);
   envoyerInvitation_(compte, m, langue);
@@ -354,14 +370,14 @@ function trouverInvitation_(code) {
   if (!p || p.Statut === 'supprime') throw mauvais();
   return { membre: m, proprio: p };
 }
-function invitationInfo(code) { const r = trouverInvitation_(code); return { email: r.membre.Email, de: r.proprio.Nom, nom: r.membre.Nom || '' }; }
+function invitationInfo(code) { const r = trouverInvitation_(code); return { email: r.membre.Email, de: r.proprio.Nom, nom: r.membre.Nom || '', role: r.membre.Role }; }
 function accepterInvitation(code, nom, motDePasse, rester) {
   const r = trouverInvitation_(code);
   nom = String(nom || '').trim();
   if (nom.length < 2 || nom.length > 80) throw new Error('Nom obligatoire (2 à 80 caractères).');
   verifierMdpFort_(motDePasse);
   const sel = Utilities.getUuid();
-  majCompte_(r.membre.ID, { Nom: nom, Sel: sel, Hash: hashMdp_(sel, motDePasse), Statut: 'actif', Plan: 'famille', Invitation: '', DernierLogin: new Date().toISOString() });
+  majCompte_(r.membre.ID, { Nom: nom, Sel: sel, Hash: hashMdp_(sel, motDePasse), Statut: 'actif', Plan: r.membre.Role === 'chauffeur' ? 'chauffeur' : 'famille', Invitation: '', DernierLogin: new Date().toISOString() });
   const c = trouverParId_(r.membre.ID);
   journaliser_('invitation-acceptee', r.proprio.ID, c.Email);
   return { token: creerToken_(c, rester === false ? 1 : SESSION_JOURS), compte: vue_(c) };
@@ -574,6 +590,8 @@ function interfaceAdmin() {
 // ---------- Aiguillage des appels ----------
 const PUBLIC_FNS = { modeInscription: modeInscription, connexion: connexion, inscrire: inscrire, invitationInfo: invitationInfo, accepterInvitation: accepterInvitation, demanderReinit: demanderReinit, appliquerReinit: appliquerReinit };
 const POST_SEULEMENT = { connexion: 1, inscrire: 1, changerMotDePasse: 1, accepterInvitation: 1, appliquerReinit: 1 }; // jamais de mot de passe dans une URL
+// Un compte « chauffeur » n'accède qu'à son espace (jamais aux données de la famille).
+const CHAUFFEUR_FNS = { espaceChauffeur: (...a) => espaceChauffeur(...a) };
 const COMPTE_FNS = { moi: moi, changerMotDePasse: changerMotDePasse, invitations: invitations, inviter: inviter, renvoyerInvitation: renvoyerInvitation, retirerMembre: retirerMembre };
 const ADMIN_FNS = {
   listerComptes, statistiques, parametres, definirInscription, creerCompte, validerCompte, refuserCompte, suspendreCompte,
@@ -589,6 +607,13 @@ function repondre_(api, args, token, viaPost) {
     if (PUBLIC_FNS[api]) return json_({ ok: true, data: PUBLIC_FNS[api].apply(null, args) });
     const compte = verifierToken_(token);
     if (COMPTE_FNS[api]) return json_({ ok: true, data: COMPTE_FNS[api].apply(null, [compte].concat(args)) });
+    if (compte.Role === 'chauffeur') {
+      if (!CHAUFFEUR_FNS[api]) throw new Error('AUTH: accès réservé à la famille.');
+      const proprioC = proprio_(compte);
+      if (!proprioC || etatEffectif_(compte, proprioC) !== 'actif') throw new Error('LICENCE: ' + messageEtat_(etatEffectif_(compte, proprioC || compte), compte));
+      setTenant_(proprioC);
+      try { return json_({ ok: true, data: CHAUFFEUR_FNS[api].apply(null, [compte].concat(args)) }); } finally { setTenant_(null); }
+    }
     if (ADMIN_FNS[api]) {
       if (compte.Role !== 'admin') throw new Error('AUTH: accès réservé à l\'administrateur.');
       return json_({ ok: true, data: ADMIN_FNS[api].apply(null, args) });

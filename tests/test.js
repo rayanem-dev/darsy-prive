@@ -233,6 +233,50 @@ t('support : ne donne pas accès à l\'administration', A('listerComptes', [], s
 t('support : ouvrir l\'admin lui-même refusé', A('ouvrirSupport', [A('listerComptes', [], adm2).data[0].ID.replace(/.*/, 'inconnu')], adm2).ok === false);
 t('support : l\'ouverture est journalisée', A('journal', [50], adm2).data.some(j => j.Action === 'support-ouvert'));
 
+// --- Chauffeur : trajets, rémunération, paiements, espace réservé ---
+A('definirInscription', ['gratuite'], adm2);
+const fc = A('inscrire', [{ Nom: 'Famille Taxi', Email: 'taxi-fam@x.fr', MotDePasse: 'motdepasse3' }], '', true), tf = fc.data.token;
+A('saveEnfant', [{ Nom: 'Leila' }], tf); A('saveEnfant', [{ Nom: 'Jawad' }], tf);
+const enf2 = A('getData', [], tf).data.enfants;
+const iso = d => d.toISOString().slice(0, 10), auj = new Date(), depuis = iso(new Date(auj.getTime() - 21 * 864e5));
+const jourAbbr = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][auj.getDay()];
+enf2.forEach(e => A('saveCours', [{ EnfantID: e.ID, Matiere: 'Musique', Prof: 'M. Lamri', PrixMois: 2000, SeancesMois: 8, Jours: jourAbbr, Heure: '17:00-18:30', Lieu: 'Centre X', Chauffeur: 1 }, depuis], tf));
+const dc = A('getData', [], tf).data;
+t('chauffeur : sans tarif, résumé présent car des cours sont cochés', dc.chauffeur && dc.chauffeur.tarif === 0);
+const passees = dc.seances.filter(s => String(s.Date).slice(0, 10) < iso(auj));
+passees.forEach(s => A('saveSeance', [{ ID: s.ID, Statut: 'Faite' }], tf));
+t('chauffeur : paiement refusé sans tarif', A('payerChauffeur', [depuis, iso(auj)], tf).ok === false);
+A('saveConfig', [{ tarifTrajet: 300 }], tf);
+const d2 = A('getData', [], tf).data.chauffeur;
+const nbTrajets = new Set(passees.map(s => String(s.Date).slice(0, 10))).size;
+t('chauffeur : deux enfants au même cours = UN trajet par jour', d2.aPayer.n === nbTrajets && d2.aPayer.montant === nbTrajets * 300);
+t('chauffeur : rien de payé au départ', d2.payeMois === 0);
+// invitation du chauffeur
+const nm = E2.mails.length;
+const inv = A('inviter', ['chauffeur@x.fr', 'fr', 'Chauffeur', 'chauffeur'], tf);
+t('chauffeur : invitation envoyée (rôle chauffeur, hors des 5 invitations famille)', inv.ok && inv.data.chauffeurs.length === 1 && inv.data.membres.length === 0 && E2.mails.length === nm + 1 && /chauffeur/i.test(E2.mails[E2.mails.length - 1].html));
+const codeC = E2.mails[E2.mails.length - 1].html.match(/invitation=([a-f0-9]{40})/)[1];
+t('chauffeur : la page d\'invitation indique le rôle', A('invitationInfo', [codeC], '', false).data.role === 'chauffeur');
+const accC = A('accepterInvitation', [codeC, 'Karim le chauffeur', 'chauffeur-mdp-1', true], '', true);
+t('chauffeur : compte créé avec le rôle chauffeur', accC.ok && accC.data.compte.Role === 'chauffeur' && accC.data.compte.Plan === 'chauffeur');
+const tc = accC.data.token;
+t('chauffeur : moi() signale le chauffeur', A('moi', [], tc).data.chauffeur === true);
+t('chauffeur : AUCUN accès aux données de la famille', A('getData', [], tc).ok === false && A('exporterBase', [], tc).ok === false && A('savePaiement', [{}], tc).ok === false && A('listerComptes', [], tc).ok === false);
+const esp = A('espaceChauffeur', [], tc);
+t('chauffeur : son espace (trajets, gains, à recevoir)', esp.ok && esp.data.tarif === 300 && esp.data.totaux.aRecevoir === nbTrajets * 300 && esp.data.de === 'Famille Taxi');
+t('chauffeur : il voit prénom, heure, lieu', JSON.stringify(esp.data.recents.concat(esp.data.cetteSemaine)).includes('Leila') && JSON.stringify(esp.data).includes('Centre X'));
+t('chauffeur : il ne voit ni prix de cours ni matière ni prof', !/2000|Musique|Lamri/.test(JSON.stringify(esp.data)));
+// paiement du chauffeur
+const pay = A('payerChauffeur', [depuis, iso(auj)], tf);
+t('chauffeur : « Payer le chauffeur » enregistre le paiement', pay.ok && pay.data.chauffeur.aPayer.n === 0 && pay.data.chauffeur.payeMois === nbTrajets * 300);
+t('chauffeur : le chauffeur voit « payé »', A('espaceChauffeur', [], tc).data.totaux.aRecevoir === 0 && A('espaceChauffeur', [], tc).data.totaux.recuTotal === nbTrajets * 300);
+t('chauffeur : pas de double paiement', A('payerChauffeur', [depuis, iso(auj)], tf).ok === false);
+t('chauffeur : le chauffeur ne peut pas payer ni inviter', A('payerChauffeur', [depuis, iso(auj)], tc).ok === false && A('inviter', ['x@y.fr'], tc).ok === false);
+A('supprimerPaiementChauffeur', [pay.data.chauffeur.paiements[0].ID], tf);
+t('chauffeur : annuler un paiement remet les trajets à payer', A('getData', [], tf).data.chauffeur.aPayer.n === nbTrajets);
+const rm = A('retirerMembre', [inv.data.chauffeurs[0].ID], tf);
+t('chauffeur : accès retiré', rm.ok && A('espaceChauffeur', [], tc).ok === false);
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');

@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.13.1';
+const VERSION = '2026.10.13.2';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -25,7 +25,8 @@ const SHEETS = {
   Versements: ['ID', 'Date', 'CoursID', 'Mois', 'Montant', 'Mode', 'Note'],
   Ecole:      ['ID', 'EnfantID', 'Jour', 'Horaire', 'Matiere'],
   Config:     ['Cle', 'Valeur'],
-  CalSync:    ['Cle', 'EventId']
+  CalSync:    ['Cle', 'EventId'],
+  ChauffeurPaie: ['ID', 'Date', 'Debut', 'Fin', 'Montant', 'Trajets', 'Cles', 'Note']
 };
 // Colonnes gardées en texte (évite la conversion automatique des dates)
 const TEXT_COLS = {
@@ -35,7 +36,8 @@ const TEXT_COLS = {
   Versements: [1, 2, 3, 4, 6, 7],
   Ecole: [1, 2, 3, 4, 5],
   Config: [1, 2],
-  CalSync: [1, 2]
+  CalSync: [1, 2],
+  ChauffeurPaie: [1, 2, 3, 4, 7, 8]
 };
 
 // ===================== ICÔNES PWA =====================
@@ -114,6 +116,7 @@ function doPost(e) {
 const API_FNS = {
   getData, saveEnfant, saveCours, reglerCours, testerChauffeur, saveSeance, deleteSeance, restoreSeance,
   savePaiement, deletePaiement, reporterSeance, deleteCours,
+  payerChauffeur, supprimerPaiementChauffeur, apercuChauffeur,
   deleteEnfant, listDrive, getEcole, saveEcole, deleteEcole,
   importEcoleDepuisLycee, saveConfig, syncCalendrierManuel, resyncCalendrier,
   supprimerToutesAlertes, testAlerte, saveEnfantPhoto, supprimerDoublons,
@@ -122,7 +125,7 @@ const API_FNS = {
 
 /** Réglages du compte (emails parents + préférences de rappel), stockés dans l'onglet Config du classeur du compte.
  *  Pour le compte d'origine (Legacy), les anciens réglages du script servent de valeurs de départ. */
-const CONFIG_CLES_ = { emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', veille: 'rappelVeille', matin: 'rappelMatin', uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole', rappelFin: 'rappelFin', alertePaiement: 'alertePaiement' };
+const CONFIG_CLES_ = { emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', tarifTrajet: 'tarifTrajet', veille: 'rappelVeille', matin: 'rappelMatin', uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole', rappelFin: 'rappelFin', alertePaiement: 'alertePaiement' };
 function configBrute_() {
   const m = {};
   read_('Config').forEach(r => { m[r.Cle] = String(r.Valeur); });
@@ -138,6 +141,7 @@ function getConfig() {
     emailPere: m.emailPere || '',
     emailMere: m.emailMere || '',
     emailChauffeur: m.emailChauffeur || '',
+    tarifTrajet: Number(m.tarifTrajet) || 0,
     veille: m.rappelVeille === '1',
     matin: m.rappelMatin === '1',
     uneHeure: m.rappel1h === '1',
@@ -161,6 +165,7 @@ function ecrireConfig_(cle, valeur) {
 function saveConfig(o) {
   if (o.emailPere !== undefined) ecrireConfig_('emailPere', String(o.emailPere || '').trim());
   if (o.emailMere !== undefined) ecrireConfig_('emailMere', String(o.emailMere || '').trim());
+  if (o.tarifTrajet !== undefined) ecrireConfig_('tarifTrajet', String(Math.max(Number(o.tarifTrajet) || 0, 0)));
   if (o.emailChauffeur !== undefined) {
     const e = String(o.emailChauffeur || '').trim().toLowerCase();
     if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('E-mail du chauffeur invalide.');
@@ -581,6 +586,7 @@ function getData() {
     paiements: read_('Versements'),
     ecole: read_('Ecole'),
     config: getConfig(),
+    chauffeur: resumeChauffeur_(),
     version: VERSION
   };
 }
@@ -591,9 +597,9 @@ function getData() {
  * viderBase    : remet la base à zéro (enfants, cours, séances, paiements, lycée).
  * Le suivi Agenda (CalSync) n'est pas sauvegardé : après une restauration, "Tout resynchroniser"
  * réadopte les événements existants au lieu d'en créer de nouveaux. */
-const TABLES_SAUVEGARDE_ = ['Enfants', 'Cours', 'Sessions', 'Versements', 'Ecole'];
+const TABLES_SAUVEGARDE_ = ['Enfants', 'Cours', 'Sessions', 'Versements', 'Ecole', 'ChauffeurPaie'];
 const CONFIG_PROPS_ = {
-  emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', veille: 'rappelVeille', matin: 'rappelMatin',
+  emailPere: 'emailPere', emailMere: 'emailMere', emailChauffeur: 'emailChauffeur', tarifTrajet: 'tarifTrajet', veille: 'rappelVeille', matin: 'rappelMatin',
   uneHeure: 'rappel1h', ecoleAgenda: 'ecoleAgenda', ecoleAlerte: 'rappelEcole',
   rappelFin: 'rappelFin', alertePaiement: 'alertePaiement'
 };
@@ -1182,6 +1188,105 @@ function testerChauffeur() {
     r.heure = Utilities.formatDate(start, Session.getScriptTimeZone(), 'HH:mm');
   } catch (e) { r.test = 'Échec : ' + ((e && e.message) || e); }
   return r;
+}
+
+
+/* ===================== Chauffeur de taxi : trajets, rémunération, paiements =====================
+ * Un trajet = une séance (ou un groupe de séances à la même date, même matière, même prof, même horaire)
+ * d'un cours marqué « Prévenir le chauffeur ». Un seul montant par trajet pour tous (réglage « tarifTrajet »).
+ * Un trajet est « fait » dès que la séance est faite ; il est « payé » quand un paiement au chauffeur le contient. */
+function debutSemaine_(dateStr) {
+  const p = dateStr.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+  return addDays_(dateStr, -d.getDay()); // la semaine commence le dimanche
+}
+function trajetsChauffeur_(du, au) {
+  const cours = read_('Cours').filter(c => ['1', 'true', 'oui'].indexOf(String(c.Chauffeur).toLowerCase()) >= 0);
+  if (!cours.length) return [];
+  const parId = {}; cours.forEach(c => { parId[String(c.ID)] = c; });
+  const enfants = read_('Enfants'), groupes = {};
+  read_('Sessions').forEach(s => {
+    const c = parId[String(s.CoursID)], d = String(s.Date).slice(0, 10);
+    if (!c || d < du || d > au || (s.Statut !== 'Prévue' && s.Statut !== 'Faite')) return;
+    const heure = String(s.Heure || '').trim() || String(c.Heure || '');
+    const k = d + '|' + normMat_(c.Matiere) + '|' + normMat_(c.Prof) + '|' + heure;
+    const g = groupes[k] = groupes[k] || { cle: k, date: d, heure: heure, enfants: [], lieu: '', matiere: c.Matiere, faite: false };
+    const nom = (enfants.find(e => String(e.ID) === String(c.EnfantID)) || {}).Nom || '';
+    if (nom && g.enfants.indexOf(nom) < 0) g.enfants.push(nom);
+    if (!g.lieu && c.Lieu) g.lieu = String(c.Lieu).trim();
+    if (s.Statut === 'Faite') g.faite = true;
+  });
+  return Object.keys(groupes).map(k => groupes[k]).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1));
+}
+function paiementsChauffeur_() {
+  return read_('ChauffeurPaie').map(p => {
+    let cles = []; try { cles = JSON.parse(String(p.Cles || '[]')); } catch (e) { /* ligne ancienne */ }
+    return { ID: p.ID, Date: String(p.Date).slice(0, 10), Debut: String(p.Debut).slice(0, 10), Fin: String(p.Fin).slice(0, 10), Montant: Number(p.Montant) || 0, Trajets: Number(p.Trajets) || 0, Cles: cles, Note: p.Note || '' };
+  }).sort((a, b) => (a.Date < b.Date ? 1 : -1));
+}
+/** Trajets enrichis de leur état (fait ou prévu, payé ou non) sur une période, avec les totaux pour un tarif donné. */
+function etatChauffeur_(du, au) {
+  const paies = paiementsChauffeur_(), payes = {};
+  paies.forEach(p => p.Cles.forEach(k => { payes[k] = true; }));
+  const tarif = Number(configBrute_().tarifTrajet) || 0;
+  const trajets = trajetsChauffeur_(du, au).map(t => Object.assign({}, t, { paye: !!payes[t.cle] && t.faite }));
+  return { tarif: tarif, trajets: trajets, paiements: paies };
+}
+/** Résumé pour le tableau de bord de la famille (null si aucun cours n'utilise le chauffeur et aucun tarif n'est réglé). */
+function resumeChauffeur_() {
+  const t = fmt_(new Date()), deb = debutSemaine_(t), finSem = addDays_(deb, 6), mois = t.slice(0, 7);
+  const e = etatChauffeur_(addDays_(t, -90), addDays_(t, 45));
+  if (!e.trajets.length && !e.paiements.length && !e.tarif) return null;
+  const dus = e.trajets.filter(x => x.faite && !x.paye);
+  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
+  const reste = e.trajets.filter(x => !x.faite && x.date >= t && x.date.slice(0, 7) === mois);
+  return {
+    tarif: e.tarif,
+    aPayer: { n: dus.length, montant: dus.length * e.tarif },
+    semaine: { n: sem.length, faits: sem.filter(x => x.faite).length, montant: sem.length * e.tarif },
+    aVenirMois: { n: reste.length, montant: reste.length * e.tarif },
+    payeMois: e.paiements.filter(p => p.Date.slice(0, 7) === mois).reduce((a, p) => a + p.Montant, 0),
+    paiements: e.paiements.slice(0, 12).map(p => ({ ID: p.ID, Date: p.Date, Debut: p.Debut, Fin: p.Fin, Montant: p.Montant, Trajets: p.Trajets }))
+  };
+}
+/** « Payer le chauffeur » : règle d'un coup les trajets faits et pas encore payés entre deux dates. */
+function payerChauffeur(debut, fin) {
+  debut = String(debut || '').slice(0, 10); fin = String(fin || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(debut) || !/^\d{4}-\d{2}-\d{2}$/.test(fin) || debut > fin) throw new Error('Période invalide.');
+  const e = etatChauffeur_(debut, fin);
+  if (!e.tarif) throw new Error('Indique d\'abord le tarif par trajet (Réglages).');
+  const dus = e.trajets.filter(x => x.faite && !x.paye);
+  if (!dus.length) throw new Error('Aucun trajet à payer sur cette période.');
+  append_('ChauffeurPaie', { ID: id_(), Date: fmt_(new Date()), Debut: debut, Fin: fin, Montant: dus.length * e.tarif, Trajets: dus.length, Cles: JSON.stringify(dus.map(x => x.cle)), Note: '' });
+  return getData();
+}
+/** Aperçu avant paiement : combien de trajets faits et pas encore payés sur la période, et pour combien. */
+function apercuChauffeur(debut, fin) {
+  const e = etatChauffeur_(String(debut).slice(0, 10), String(fin).slice(0, 10));
+  const dus = e.trajets.filter(x => x.faite && !x.paye);
+  return { n: dus.length, tarif: e.tarif, montant: dus.length * e.tarif };
+}
+function supprimerPaiementChauffeur(id) { delete_('ChauffeurPaie', id); return getData(); }
+/** Espace du chauffeur (compte de rôle « chauffeur ») : ses trajets, ses gains, ce qu'il a reçu. Rien d'autre de la famille. */
+function espaceChauffeur(compte) {
+  const t = fmt_(new Date()), deb = debutSemaine_(t), finSem = addDays_(deb, 6), mois = t.slice(0, 7);
+  const e = etatChauffeur_(addDays_(t, -60), addDays_(t, 30));
+  const sem = e.trajets.filter(x => x.date >= deb && x.date <= finSem);
+  const dus = e.trajets.filter(x => x.faite && !x.paye);
+  const proprio = trouverParId_(compte.ParentID) || {};
+  const vue = x => ({ date: x.date, heure: x.heure, enfants: x.enfants, lieu: x.lieu, faite: x.faite, paye: x.paye });
+  return {
+    de: proprio.Nom || '', tarif: e.tarif, aujourdhui: t, semaine: { debut: deb, fin: finSem },
+    totaux: {
+      trajetsSemaine: sem.length, gainSemaine: sem.length * e.tarif,
+      aRecevoir: dus.length * e.tarif, trajetsARecevoir: dus.length,
+      recuMois: e.paiements.filter(p => p.Date.slice(0, 7) === mois).reduce((a, p) => a + p.Montant, 0),
+      recuTotal: e.paiements.reduce((a, p) => a + p.Montant, 0)
+    },
+    cetteSemaine: sem.map(vue),
+    aVenir: e.trajets.filter(x => x.date > finSem).slice(0, 30).map(vue),
+    recents: e.trajets.filter(x => x.date < deb).slice(-30).reverse().map(vue),
+    paiements: e.paiements.slice(0, 12).map(p => ({ Date: p.Date, Debut: p.Debut, Fin: p.Fin, Montant: p.Montant, Trajets: p.Trajets }))
+  };
 }
 
 /** Premier jour de cours (jours habituels du cours) à partir de `from` (yyyy-MM-dd, inclus). */
