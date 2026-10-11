@@ -326,7 +326,7 @@ read_ = function (n) { return n === 'Sessions' ? [{ ID: 'a', Date: '2020-01-01' 
 delete_ = function (n, k) { __del.push(k); };
 getEvenementParId_ = function (id) { return { deleteEvent: function () { __ev.push(id); } }; };`);
 const nett = E2.run('nettoyerAgendaPasse_(Date.now() + 60000)');
-t('ménage agenda : seuls les événements passés sont supprimés', nett.n === 3 && E2.ctx.__del.slice().sort().join() === 'cours_a,pay_x_2020-01-01,taxi_a' && E2.ctx.__ev.slice().sort().join() === 'e1,e3,e5');
+t('ménage agenda : événements passés retirés, SAUF ceux du chauffeur (pas d\'e-mail d\'annulation)', nett.n === 2 && E2.ctx.__del.slice().sort().join() === 'cours_a,pay_x_2020-01-01,taxi_a' && E2.ctx.__ev.slice().sort().join() === 'e1,e3');
 E2.run('read_ = __sv.r; delete_ = __sv.d; getEvenementParId_ = __sv.g;');
 
 // --- Séances prévues : elles suivent le programme du cours ---
