@@ -1,5 +1,6 @@
 # Darsy+ — dépôt PRIVÉ (serveur et administration)
 
+- **Périmètre :** cette conversation concerne **uniquement Darsy+** (dépôts `darsy` et `darsy-prive`). Siraj (`da3m`, `da3m-site`) et `sijil-pro` sont d'autres applis, traitées dans leurs propres conversations : ne pas y toucher ici, et si une demande semble viser une autre appli, le dire et demander avant d'agir.
 Ce dépôt est **privé** : il contient tout ce que les clients ne doivent jamais voir. L'interface publique est dans `rayanem-dev/darsy` (GitHub Pages).
 
 - **`Code.gs`** (application) + **`Comptes.gs`** (comptes, licences, admin) + **`AdminUi.gs`** (généré par `node tools/gen-admin.js` depuis `admin/Admin.html`). Un seul serveur Apps Script pour tous les clients ; chaque compte a son classeur. Le propriétaire colle lui-même les fichiers dans Apps Script : penser à le rappeler quand ils changent.
