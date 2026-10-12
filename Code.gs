@@ -8,7 +8,7 @@
  * de fois à chaque action.
  */
 // Version du serveur : à garder identique à APP_VERSION dans index.html (affichée en bas de l'appli).
-const VERSION = '2026.10.16.2';
+const VERSION = '2026.10.16.3';
 // Identifiants du compte d'origine (la famille du propriétaire) : utilisés UNE fois par installer() pour la migrer en compte client n°1.
 const LEGACY_SS_ID = '1l-Em-TfMp8jS5kFfntUfnyPYZghl7BHvcUCUvZ6oM8Y';
 // Agenda PARTAGÉ "Famille" : tous les événements (cours + lycée) sont créés directement
@@ -116,7 +116,7 @@ function doPost(e) {
 const API_FNS = {
   getData, saveEnfant, saveCours, reglerCours, testerChauffeur, saveSeance, deleteSeance, restoreSeance,
   savePaiement, deletePaiement, reporterSeance, deleteCours,
-  payerChauffeur, supprimerPaiementChauffeur, apercuChauffeur, listeTrajets, definirTrajets,
+  payerChauffeur, supprimerPaiementChauffeur, apercuChauffeur, listeTrajets, definirTrajets, corrigerInvitesChauffeur,
   deleteEnfant, listDrive, getEcole, saveEcole, deleteEcole,
   importEcoleDepuisLycee, saveConfig, syncCalendrierManuel, resyncCalendrier,
   supprimerToutesAlertes, testAlerte, saveEnfantPhoto, supprimerDoublons,
@@ -175,7 +175,10 @@ function saveConfig(o) {
   if (o.emailChauffeur !== undefined) {
     const e = String(o.emailChauffeur || '').trim().toLowerCase();
     if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('E-mail du chauffeur invalide.');
+    const avant = String(configBrute_().emailChauffeur || '').trim().toLowerCase();
     ecrireConfig_('emailChauffeur', e);
+    // l'ancienne adresse ne doit plus rester invitée sur les trajets à venir (sinon elle reçoit encore des mises à jour et des annulations)
+    if (avant && avant !== e) migrerInviteChauffeur_(avant, e);
   }
   ['veille', 'matin', 'uneHeure', 'ecoleAgenda', 'ecoleAlerte', 'rappelFin', 'alertePaiement'].forEach(k => {
     if (o[k] !== undefined) ecrireConfig_(CONFIG_CLES_[k], o[k] ? '1' : '0');
@@ -1171,6 +1174,34 @@ function syncCoursVersAgenda_(cfg, horizonJours, deadline) {
   return { n: n + nTaxi, more, echecs: echecsTaxi };
 }
 
+/** Remplace l'ancien invité du chauffeur par le nouveau sur tous les trajets À VENIR déjà dans l'agenda
+ *  (les trajets passés ne sont pas touchés). Sans nouvelle adresse, l'ancien invité est simplement retiré. */
+function migrerInviteChauffeur_(ancien, nouveau) {
+  ancien = String(ancien || '').trim().toLowerCase(); nouveau = String(nouveau || '').trim().toLowerCase();
+  if (!ancien || ancien === nouveau) return 0;
+  const today = fmt_(new Date()), dates = {};
+  read_('Sessions').forEach(x => { dates[String(x.ID)] = String(x.Date).slice(0, 10); });
+  let n = 0;
+  read_('CalSync').forEach(r => {
+    const m = String(r.Cle).match(/^taxiG?_(.+)$/);
+    if (!m || n >= 80) return; // 80 par passage au plus : on reste rapide
+    const ds = m[1].split('+').map(id => dates[id]).filter(Boolean).sort();
+    if (!ds.length || ds[ds.length - 1] < today) return;
+    try {
+      const ev = getEvenementParId_(r.EventId); if (!ev) return;
+      ev.removeGuest(ancien);
+      if (nouveau) ev.addGuest(nouveau);
+      n++;
+    } catch (e) { /* événement supprimé à la main ou agenda inaccessible : sans importance */ }
+  });
+  return n;
+}
+/** Bouton « Remplacer l'ancien invité » : à utiliser quand l'e-mail du chauffeur a DÉJÀ été changé (l'ancienne adresse est donnée ici). */
+function corrigerInvitesChauffeur(ancien) {
+  const nouveau = String(getConfig().emailChauffeur || '').trim().toLowerCase();
+  const n = migrerInviteChauffeur_(ancien, nouveau);
+  return { n: n, email: nouveau };
+}
 /** Chauffeur de taxi : pour chaque séance d'un cours marqué « 🚕 chauffeur », crée un petit événement à part
  *  (prénom + heure + lieu, RIEN d'autre) où le chauffeur est INVITÉ. Il le reçoit dans son Google Agenda
  *  sans aucun accès à l'agenda Famille ni à l'appli. Aucun effet sans e-mail du chauffeur. */

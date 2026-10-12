@@ -354,6 +354,17 @@ t('programme : sans demande explicite, une séance hors programme reste (pas de 
 A('saveCours', [{ ID: cpg.ID, Jours: 'Mar', Purger: 1 }], tpg);
 t('programme : « Purger » retire les séances prévues hors programme', futuresApres().length === avantPurge - 1 && futuresApres().some(s => /^reportée du/.test(s.Note)));
 
+// --- Changement d'e-mail du chauffeur : l'ancien invité est remplacé sur les trajets à venir ---
+E2.run(`var __ge = [], __sv2 = { r: read_, g: getEvenementParId_ };
+read_ = function (n) { return n === 'Sessions' ? [{ ID: 'p', Date: '2020-01-01' }, { ID: 'f', Date: '2999-01-01' }, { ID: 'g', Date: '2999-02-01' }] : [{ Cle: 'taxi_p', EventId: 'ep' }, { Cle: 'taxi_f', EventId: 'ef' }, { Cle: 'taxiG_f+g', EventId: 'eg' }, { Cle: 'cours_f', EventId: 'ec' }]; };
+getEvenementParId_ = function (id) { return { removeGuest: function (e) { __ge.push(id + ' -' + e); }, addGuest: function (e) { __ge.push(id + ' +' + e); } }; };`);
+const nm2 = E2.run("migrerInviteChauffeur_('Ancien@x.fr', 'nouveau@x.fr')");
+t('chauffeur : changer l\'e-mail remplace l\'invité des trajets à venir (pas des trajets passés ni des cours)', nm2 === 2 && E2.ctx.__ge.slice().sort().join() === 'ef +nouveau@x.fr,ef -ancien@x.fr,eg +nouveau@x.fr,eg -ancien@x.fr');
+E2.run("__ge.length = 0");
+t('chauffeur : sans nouvelle adresse, l\'ancien invité est seulement retiré', E2.run("migrerInviteChauffeur_('ancien@x.fr', '')") === 2 && E2.ctx.__ge.every(x => / -ancien@x.fr$/.test(x)));
+t('chauffeur : même adresse = rien à faire', E2.run("migrerInviteChauffeur_('a@x.fr', 'A@x.fr')") === 0);
+E2.run('read_ = __sv2.r; getEvenementParId_ = __sv2.g;');
+
 // --- Sécurité des sujets (Drive) ---
 t('listDrive refusé hors compte d\'origine', /pas disponibles/.test(A('listDrive', ['abc'], g1.data.token).error));
 console.log(ko ? '\n' + ko + ' ÉCHEC(S), ' + ok + ' ok' : '\nTous les tests passent (' + ok + ')');
