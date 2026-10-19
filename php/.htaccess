@@ -1,0 +1,6 @@
+# Les sources, la configuration et les outils ne doivent jamais être servis au navigateur.
+<FilesMatch "^(config\.php|schema\.sql|README\.md)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/?.*/(src|tools|tests)(/|$)
+Options -Indexes

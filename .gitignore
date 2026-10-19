@@ -1,0 +1,3 @@
+php/config.php
+php/uploads/photos/*
+!php/uploads/photos/.gitkeep
