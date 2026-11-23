@@ -1,6 +1,6 @@
-# Envoi automatique de la version PHP/MySQL par FTP à chaque changement de php/ ou admin/.
+# Envoi automatique de la version PHP/MySQL par FTP (un seul dossier : php/ + admin/ regroupés) à chaque changement de php/ ou admin/.
 # Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
-#   FTP_SERVER, FTP_USER, FTP_PASSWORD, FTP_DIR (ex. /public_html/darsy/), FTP_PROTOCOL (ftp, ftps ou ftps-legacy, facultatif)
+#   FTP_SERVER, FTP_USER, FTP_PASSWORD, FTP_DIR (ex. /darsy/), FTP_PROTOCOL (ftp, ftps ou ftps-legacy, facultatif)
 name: Déploiement PHP (FTP)
 on:
   push:
@@ -19,10 +19,10 @@ jobs:
           find php -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
       - name: Préparation du dossier à envoyer (php/ + admin/)
         run: |
-          mkdir -p out/php out/admin
-          cp -r php/. out/php/
+          mkdir -p out/admin
+          cp -r php/. out/
           cp -r admin/. out/admin/
-          rm -rf out/php/tests out/php/config.php
+          rm -rf out/tests out/config.php
       - name: Envoi FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

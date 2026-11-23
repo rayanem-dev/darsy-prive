@@ -381,8 +381,9 @@ function journal($limite = 100) {
 }
 /** L'interface d'administration n'est envoyée QU'À l'administrateur connecté (le fichier n'est jamais servi directement). */
 function interfaceAdmin() {
-    $f = __DIR__ . '/../../admin/Admin.html';
-    if (!is_file($f)) erreur_('admin/Admin.html introuvable : copie aussi le dossier admin/ à côté de php/.');
+    $f = __DIR__ . '/../admin/Admin.html';              // déploiement : dossier unique (admin/ dans php/)
+    if (!is_file($f)) $f = __DIR__ . '/../../admin/Admin.html';  // dépôt : admin/ à côté de php/
+    if (!is_file($f)) erreur_('Admin.html introuvable : copie le dossier admin/ dans le dossier du serveur.');
     return ['html' => file_get_contents($f)];
 }
 

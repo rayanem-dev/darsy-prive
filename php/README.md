@@ -45,5 +45,5 @@ Requêtes préparées partout ; sessions signées (HMAC) et révocables (`Jeton`
 
 Le workflow `.github/workflows/deploy-php.yml` envoie `php/` et `admin/` sur l'hébergement à chaque push sur `main`.
 Dans GitHub (Settings > Secrets and variables > Actions) créer : `FTP_SERVER`, `FTP_USER`, `FTP_PASSWORD`,
-`FTP_DIR` (dossier distant qui contiendra `php/` et `admin/`, avec `/` final) et, si besoin, `FTP_PROTOCOL` (`ftps` par défaut, ou `ftp`).
+`FTP_DIR` (dossier distant unique qui contiendra tout, avec `/` final : le contenu de `php/` à la racine et `admin/` dedans) et, si besoin, `FTP_PROTOCOL` (`ftps` par défaut, ou `ftp`).
 `config.php` et `uploads/photos/` ne sont jamais écrasés : `config.php` se crée une seule fois sur le serveur.
