@@ -1,6 +1,6 @@
 # Darsy+ — version PHP / MySQL (privé)
 
-Même serveur que l'Apps Script (`Code.gs` + `Comptes.gs`), pour un hébergement classique (PHP 8.1+ et MySQL / MariaDB). L'interface publique ne change pas : elle parle au même protocole (`?api=…&args=…&t=…` en GET, JSON en POST). Il suffit de pointer `base` du site vers l'URL de `php/index.php`.
+Serveur de Darsy+ pour un hébergement classique (PHP 8.1+ et MySQL / MariaDB), publié dans `api/` du site. Il remplace l'ancien serveur Apps Script (code gardé dans `archive-appsscript/`).
 
 ## Mise en service
 1. Créer une base MySQL (utf8mb4) et copier `config.sample.php` en `config.php` (accès base, `app_url`, `mail_from`, `cors_origins`).

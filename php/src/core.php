@@ -5,8 +5,8 @@
  * quand l'une change, la fonction du même nom est à reporter dans l'autre (voir README.md, tableau de correspondance).
  */
 
-// Version du serveur : à garder identique à VERSION de Code.gs et à APP_VERSION de index.html (dépôt public).
-const VERSION = '2026.10.16.7';
+// Version du serveur : à garder identique à APP_VERSION de site/index.html.
+const VERSION = '2026.11.23.1';
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const SHEETS = [
     'Enfants'       => ['ID', 'Nom', 'Photo', 'Email'],
