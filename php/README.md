@@ -4,7 +4,7 @@ Serveur de Darsy+ pour un hébergement classique (PHP 8.1+ et MySQL / MariaDB), 
 
 ## Mise en service
 1. Créer une base MySQL (utf8mb4) et copier `config.sample.php` en `config.php` (accès base, `app_url`, `mail_from`, `cors_origins`).
-2. `php tools/install.php EMAIL_ADMIN 'MOT_DE_PASSE_ADMIN_LONG'` : crée les tables (`schema.sql`), la clé secrète et l'administrateur.
+2. **Sans terminal :** ouvrir `https://darsy.jawladev.com/api/install.php`, saisir l'e-mail et le mot de passe admin : la page crée les tables puis se supprime (si un prochain déploiement la remet, elle répond « Déjà installé » et se supprime à nouveau). En ligne de commande : `php tools/install.php EMAIL_ADMIN 'MOT_DE_PASSE_ADMIN_LONG'` : crée les tables (`schema.sql`), la clé secrète et l'administrateur.
 3. Publier le dossier `php/` **et** le dossier `admin/` (à côté) ; `src/`, `tools/`, `tests/`, `config.php` ne doivent pas être servis (`.htaccess` fourni pour Apache ; avec nginx, les interdire).
 4. Rappels par e-mail : planifier `php /chemin/php/cron.php` toutes les 15 minutes (cron de l'hébergement).
 5. Reprise depuis Apps Script : exporter l'onglet « Comptes » du registre en CSV → `php tools/importer-comptes.php comptes.csv`, puis chaque famille importe sa sauvegarde (Réglages → Sauvegarde) ou l'action `importerBase`.
