@@ -154,6 +154,7 @@ function moi($compte) {
     return $v;
 }
 function renommer($compte, $nom) {
+    refuserDemo_($compte);
     $nom = trim(preg_replace('/\s+/u', ' ', s_($nom)));
     if (mb_strlen($nom) < 2 || mb_strlen($nom) > 80) erreur_('Nom obligatoire (2 à 80 caractères).');
     majCompte_($compte['ID'], ['Nom' => $nom]);
@@ -161,6 +162,7 @@ function renommer($compte, $nom) {
     return moi(trouverParId_($compte['ID']) + (!empty($compte['_support']) ? ['_support' => true] : []));
 }
 function changerMotDePasse($compte, $ancien, $nouveau) {
+    refuserDemo_($compte);
     verifierMdpFort_($nouveau);
     if (!$compte['Hash'] || !mdpValide_($compte, s_($ancien))) erreur_('Mot de passe actuel incorrect.');
     $jeton = s_((int)$compte['Jeton'] + 1);
@@ -184,6 +186,7 @@ function envoyerInvitation_($proprio, $membre, $langue) {
     catch (Throwable $e) { majCompte_($membre['ID'], ['Statut' => 'supprime', 'Invitation' => '']); erreur_("L'e-mail n'a pas pu être envoyé : " . $e->getMessage()); }
 }
 function inviter($compte, $email, $langue = 'fr', $nom = '', $role = 'client') {
+    refuserDemo_($compte);
     $role = $role === 'chauffeur' ? 'chauffeur' : 'client';
     exigerTitulaire_($compte);
     if (etatCompte_($compte) !== 'actif') erreur_('Ton abonnement doit être actif pour inviter.');
@@ -211,6 +214,7 @@ function membreDe_($compte, $id) {
     return $m;
 }
 function renvoyerInvitation($compte, $id, $langue = 'fr') {
+    refuserDemo_($compte);
     $m = membreDe_($compte, $id);
     if ($m['Statut'] !== 'invite') erreur_('Cette personne a déjà accepté.');
     envoyerInvitation_($compte, $m, $langue);
@@ -218,6 +222,7 @@ function renvoyerInvitation($compte, $id, $langue = 'fr') {
     return invitations($compte);
 }
 function retirerMembre($compte, $id) {
+    refuserDemo_($compte);
     $m = membreDe_($compte, $id);
     majCompte_($m['ID'], ['Statut' => 'supprime', 'Invitation' => '', 'Jeton' => s_((int)$m['Jeton'] + 1)]);
     journaliser_('membre-retire', $compte['ID'], $m['Email']);
@@ -388,7 +393,7 @@ function interfaceAdmin() {
 }
 
 // ---------- Aiguillage des appels ----------
-const PUBLIC_FNS = ['modeInscription', 'connexion', 'inscrire', 'invitationInfo', 'accepterInvitation', 'demanderReinit', 'appliquerReinit'];
+const PUBLIC_FNS = ['modeInscription', 'demo', 'connexion', 'inscrire', 'invitationInfo', 'accepterInvitation', 'demanderReinit', 'appliquerReinit'];
 const POST_SEULEMENT = ['connexion', 'inscrire', 'changerMotDePasse', 'accepterInvitation', 'appliquerReinit']; // jamais de mot de passe dans une URL
 const CHAUFFEUR_FNS = ['espaceChauffeur'];
 const COMPTE_FNS = ['moi', 'renommer', 'changerMotDePasse', 'invitations', 'inviter', 'renvoyerInvitation', 'retirerMembre'];

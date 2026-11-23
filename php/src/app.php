@@ -156,6 +156,7 @@ function validerSauvegarde_($b) {
     }
 }
 function importerBase($b) {
+    if (tenantDemo_()) erreur_('Indisponible dans la démonstration.');
     validerSauvegarde_($b);
     return avecVerrou_(function () use ($b) {
         $pdo = pdo_(); $pdo->beginTransaction();
@@ -307,6 +308,7 @@ function publicUrl_() {
     return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/';
 }
 function saveEnfantPhoto($enfantId, $dataUrl) {
+    if (tenantDemo_()) erreur_('Indisponible dans la démonstration.');
     if (!preg_match('#^data:image/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/=\s]+)$#', s_($dataUrl), $m)) erreur_('Image invalide');
     $bin = base64_decode($m[2], true);
     if ($bin === false || strlen($bin) > 3 * 1024 * 1024 || @getimagesizefromstring($bin) === false) erreur_('Image invalide');

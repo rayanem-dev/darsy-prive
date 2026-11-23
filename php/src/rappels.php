@@ -5,7 +5,7 @@
 function rappelsEmail_($maintenant) {
     $n = 0;
     foreach (lireComptes_() as $c) {
-        if ($c['Role'] !== 'client' || $c['ParentID'] || etatCompte_($c) !== 'actif') continue;
+        if ($c['Role'] !== 'client' || $c['ParentID'] || etatCompte_($c) !== 'actif' || estDemo_($c)) continue;
         setTenant_($c);
         try {
             $cfg = getConfig(); $auj = fmt_($maintenant); $demain = addDays_($auj, 1); $min = (int)date('G', $maintenant) * 60 + (int)date('i', $maintenant);

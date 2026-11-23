@@ -10,3 +10,4 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/src/boot.php';
 rappelsEmail_(time());
+majDemoNuit_();

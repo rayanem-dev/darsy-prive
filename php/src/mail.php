@@ -1,6 +1,7 @@
 <?php
 /** E-mails (équivalent MailApp) : mail() de PHP, ou la boîte d'envoi en mémoire quand DARSY_TEST est défini. */
 function envoyerMail_($to, $sujet, $texte, $html = null, $replyTo = null) {
+    if (tenantDemo_()) return true; // la démonstration n'envoie jamais d'e-mail
     $to = trim((string)$to);
     if ($to === '' || preg_match('/[\r\n]/', $to . $sujet)) erreur_('Adresse e-mail invalide.');
     if (defined('DARSY_TEST')) { $GLOBALS['MAIL_OUTBOX'][] = compact('to', 'sujet', 'texte', 'html', 'replyTo'); return true; }

@@ -197,4 +197,21 @@ $n = rappelsEmail_($heureVeille);
 t('cron : rappel de la veille envoyé au parent', $n >= 1 && $MAIL_OUTBOX[0]['to'] === 'papa@x.dz' && strpos($MAIL_OUTBOX[0]['texte'], 'Physique') !== false, json_encode($MAIL_OUTBOX));
 $MAIL_OUTBOX = []; t('cron : jamais deux fois le même rappel', rappelsEmail_($heureVeille) === 0 && !$MAIL_OUTBOX);
 $MAIL_OUTBOX = []; t('cron : rien en dehors de l\'heure choisie', rappelsEmail_(strtotime(fmt_() . ' 12:00:00')) === 0);
+
+// ---- démonstration ----
+$MAIL_OUTBOX = [];
+$dm = data(api('demo', []));
+$dd = data(api('getData', [], $dm['token']));
+t('démo : enfants, cours, séances et paiements fictifs', count($dd['enfants']) === 2 && count($dd['cours']) === 4 && count($dd['seances']) > 10 && count($dd['paiements']) === 3, count($dd['seances']) . ' séances');
+t('démo : du passé fait et de l\'avenir prévu', count(array_filter($dd['seances'], fn($x) => $x['Statut'] === 'Faite')) > 0 && count(array_filter($dd['seances'], fn($x) => $x['Statut'] === 'Prévue' && $x['Date'] >= fmt_())) > 0);
+erreurAttendue('démo : pas de changement de mot de passe', api('changerMotDePasse', ['x', 'NouveauMdp12345'], $dm['token']), 'démonstration');
+erreurAttendue('démo : pas d\'invitation', api('inviter', ['a@b.dz'], $dm['token']), 'démonstration');
+erreurAttendue('démo : pas d\'import', api('importerBase', [['app' => 'darsy', 'tables' => []]], $dm['token']), 'démonstration');
+data(api('saveConfig', [['emailPere' => 'quelquun@x.dz', 'veille' => true, 'heureVeille' => '19:30']], $dm['token']));
+$MAIL_OUTBOX = []; rappelsEmail_(strtotime(fmt_() . ' 19:35:00'));
+t('démo : aucun e-mail envoyé à un tiers', !array_filter($MAIL_OUTBOX, fn($m) => $m['to'] === 'quelquun@x.dz'));
+data(api('saveEnfant', [['Nom' => 'Intrus']], $dm['token']));
+props_set_('DEMO_JOUR', '2000-01-01'); majDemoNuit_();
+$dd = data(api('getData', [], data(api('demo', []))['token']));
+t('démo : remise à zéro quand la date change', count($dd['enfants']) === 2 && !array_filter($dd['enfants'], fn($e) => $e['Nom'] === 'Intrus'));
 echo "\n", $ko ? "$ko échec(s), $ok réussis\n" : "Tous les tests passent ($ok)\n"; exit($ko ? 1 : 0);
