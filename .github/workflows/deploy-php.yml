@@ -1,6 +1,7 @@
 # Envoi automatique de la version PHP/MySQL par FTP (un seul dossier : php/ + admin/ regroupés) à chaque changement de php/ ou admin/.
 # Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
-#   FTP_SERVER, FTP_USER, FTP_PASSWORD, FTP_DIR (ex. /darsy/), FTP_PROTOCOL (ftp, ftps ou ftps-legacy, facultatif)
+#   FTP_USERNAME, FTP_PASSWORD (comme pour le site public) ; facultatif : FTP_SERVER (défaut ftps2.fi.cloudlogin.co), FTP_PROTOCOL
+#   FTP_DIR (secret OU variable) : dossier du serveur PHP, ex. darsy/api/ (le site public est dans darsy/)
 name: Déploiement PHP (FTP)
 on:
   push:
@@ -30,12 +31,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || env.AUTO == '1'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USER }}
+          server: ${{ secrets.FTP_SERVER || 'ftps2.fi.cloudlogin.co' }}
+          username: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ${{ secrets.FTP_PROTOCOL || 'ftps' }}
           local-dir: out/
-          server-dir: ${{ secrets.FTP_DIR }}
+          server-dir: ${{ vars.FTP_DIR || secrets.FTP_DIR }}
           # Ne jamais écraser ni supprimer la config du serveur ni les photos envoyées
           exclude: |
             **/config.php
