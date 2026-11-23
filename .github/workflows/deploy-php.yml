@@ -27,7 +27,7 @@ jobs:
           cp -r admin/. out/admin/
           rm -rf out/tests out/config.php
       - name: Envoi FTP
-        if: github.event_name == 'workflow_dispatch' || trim(env.AUTO) == '1'
+        if: github.event_name == 'workflow_dispatch' || env.AUTO == '1'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
