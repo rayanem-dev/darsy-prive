@@ -1,0 +1,39 @@
+# Envoi automatique de la version PHP/MySQL par FTP à chaque changement de php/ ou admin/.
+# Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
+#   FTP_SERVER, FTP_USER, FTP_PASSWORD, FTP_DIR (ex. /public_html/darsy/), FTP_PROTOCOL (ftp, ftps ou ftps-legacy, facultatif)
+name: Déploiement PHP (FTP)
+on:
+  push:
+    branches: [main]
+    paths: ['php/**', 'admin/**', '.github/workflows/deploy-php.yml']
+  workflow_dispatch:
+concurrency: deploy-php
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérification de la syntaxe PHP
+        run: |
+          sudo apt-get install -y -q php-cli >/dev/null
+          find php -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
+      - name: Préparation du dossier à envoyer (php/ + admin/)
+        run: |
+          mkdir -p out/php out/admin
+          cp -r php/. out/php/
+          cp -r admin/. out/admin/
+          rm -rf out/php/tests out/php/config.php
+      - name: Envoi FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ secrets.FTP_PROTOCOL || 'ftps' }}
+          local-dir: out/
+          server-dir: ${{ secrets.FTP_DIR }}
+          # Ne jamais écraser ni supprimer la config du serveur ni les photos envoyées
+          exclude: |
+            **/config.php
+            **/uploads/photos/**
+            **/.git*/**

@@ -40,3 +40,10 @@ Tout le modèle : enfants, cours, séances, sessions (paquets de N séances), ta
 
 ## Sécurité
 Requêtes préparées partout ; sessions signées (HMAC) et révocables (`Jeton`) ; mots de passe `password_hash` ; jamais de mot de passe en GET ; `uploads/` sans exécution de scripts ; `cors_origins` à limiter au site public ; mettre le site en HTTPS.
+
+## Envoi automatique par FTP
+
+Le workflow `.github/workflows/deploy-php.yml` envoie `php/` et `admin/` sur l'hébergement à chaque push sur `main`.
+Dans GitHub (Settings > Secrets and variables > Actions) créer : `FTP_SERVER`, `FTP_USER`, `FTP_PASSWORD`,
+`FTP_DIR` (dossier distant qui contiendra `php/` et `admin/`, avec `/` final) et, si besoin, `FTP_PROTOCOL` (`ftps` par défaut, ou `ftp`).
+`config.php` et `uploads/photos/` ne sont jamais écrasés : `config.php` se crée une seule fois sur le serveur.
