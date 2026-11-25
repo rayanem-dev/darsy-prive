@@ -31,7 +31,7 @@ function cfgApp_($cle = null, $defaut = null) {
     if ($CFG_ === null) {
         $f = __DIR__ . '/../config.php';
         $CFG_ = is_file($f) ? (require $f) : [];
-        $CFG_ += ['timezone' => 'Africa/Algiers', 'app_url' => 'https://rayanem-dev.github.io/darsy/', 'public_url' => '', 'mail_from' => '', 'cors_origins' => ['*'], 'secret' => ''];
+        $CFG_ += ['timezone' => 'Africa/Algiers', 'app_url' => 'https://darsy.jawladev.com/', 'public_url' => '', 'mail_from' => '', 'cors_origins' => [], 'secret' => ''];
         date_default_timezone_set($CFG_['timezone']);
     }
     return $cle === null ? $CFG_ : ($CFG_[$cle] ?? $defaut);
