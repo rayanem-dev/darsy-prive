@@ -17,3 +17,9 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # Pas de listing de dossiers.
 Options -Indexes
+
+# Politique de contenu de Darsy+ : l'application utilise des scripts et gestionnaires écrits dans la page ('unsafe-inline'),
+# aucune ressource externe (les liens Google Drive / Maps / jawladev.com sont de simples liens). Remplace toute politique plus stricte héritée du serveur.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
