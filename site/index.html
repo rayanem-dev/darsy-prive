@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Darsy+</title>
-<link rel="manifest" href="manifest.json?v=2026.11.26.1">
+<link rel="manifest" href="manifest.json?v=2026.11.26.2">
 <meta name="theme-color" content="#3b5bdb">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.11.26.1">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2026.11.26.1">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026.11.26.1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.11.26.2">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2026.11.26.2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026.11.26.2">
 <link rel="stylesheet" href="basdepage.css">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -464,7 +464,7 @@ var PALETTE=(function(){
 <script src="basdepage.js"></script>
 <script>
 var DEFAULT_API_URL = 'api/index.php'; // serveur PHP / MySQL du même site (même origine)
-var APP_VERSION='2026.11.26.1';
+var APP_VERSION='2026.11.26.2';
 // Version MINIMALE du serveur (Code.gs) dont ce site a besoin (reprogrammation des séances, gestes, horaire par séance…).
 // À relever quand une nouveauté dépend du serveur ; sous cette version, un avertissement s'affiche en haut de l'appli.
 var MIN_SERVER='2026.10.16.5';
@@ -934,7 +934,7 @@ function render(){
   if(w){
     if(serveurPerime()){
       w.style.display='block';
-      w.innerHTML='⚠️ <b>Le serveur (Apps Script) n\'est pas à jour</b> ('+(D.version?'v'+esc(D.version):'ancienne version')+', il faut v'+MIN_SERVER+' ou plus) : certaines fonctions récentes (reprogrammation des séances quand tu changes les jours, gestes, horaire propre à une séance…) peuvent ne pas fonctionner. Recolle le dernier <b>Code.gs</b> dans Apps Script puis <i>Gérer les déploiements → Nouvelle version</i>.';
+      w.innerHTML='⚠️ <b>Le serveur n\'est pas à jour</b> ('+(D.version?'v'+esc(D.version):'ancienne version')+', il faut v'+MIN_SERVER+' ou plus) : certaines fonctions récentes (reprogrammation des séances quand tu changes les jours, gestes, horaire propre à une séance…) peuvent ne pas fonctionner. Recolle le dernier <b>Code.gs</b> dans Apps Script puis <i>Gérer les déploiements → Nouvelle version</i>.';
     }else w.style.display='none';
   }
 }
@@ -1625,7 +1625,7 @@ function backupCard(){
     +'<div class="actions"><button class="b p" onclick="exportBase()">⬇️ Exporter la base</button>'
     +'<button class="b" onclick="document.getElementById(\'bk-file\').click()">⬆️ Importer une sauvegarde</button>'
     +'<button class="b d" onclick="viderBase()">🗑 Vider la base</button></div>'
-    +'<div class="sub" style="margin-top:6px">L\'import remplace tout le contenu actuel. Avant un import ou un vidage, une copie de sécurité est téléchargée automatiquement. Les événements déjà créés dans Google Agenda ne sont pas touchés : après une restauration, utilise « Tout resynchroniser ».</div></div>';
+    +'<div class="sub" style="margin-top:6px">L\'import remplace tout le contenu actuel. Avant un import ou un vidage, une copie de sécurité est téléchargée automatiquement.</div></div>';
 }
 function telechargerSauvegarde_(b,prefix){
   var d=new Date(),p=function(x){return (x<10?'0':'')+x;};
@@ -1683,27 +1683,18 @@ function vSet(){
     +'<div class="card"><div class="row"><span class="em" style="font-size:22px">📲</span>'
     +'<div class="grow"><b>Installer sur l\'écran d\'accueil</b><div class="sub">Accès rapide, en plein écran, comme une vraie appli.</div></div>'
     +'<button class="b p" onclick="installHelp()">Installer</button></div></div>';
-  var rappels='<div class="card"><h2 style="margin:0 0 4px">🔔 Rappels dans Google Agenda</h2>'
-    +'<div class="sub" style="margin-bottom:8px">De vrais événements créés dans l\'agenda Google (avec alarme/notification sur le téléphone), pas juste un email.</div>'
-    +'<details class="more" style="margin-bottom:6px"><summary>ℹ️ Où vont les événements, et si une alarme ne sonne pas</summary><div class="sub" style="margin-bottom:4px">Tous les événements sont créés directement sur l\'agenda partagé <b>Famille</b> : ils apparaissent chez toute personne abonnée à cet agenda, sans invitation à accepter. Si une alarme ne sonne pas chez quelqu\'un malgré tout, il doit vérifier, dans <i>ses propres</i> réglages Google Agenda (Paramètres de mes agendas > Famille > Notifications des événements), qu\'il n\'a pas lui-même désactivé les rappels pour cet agenda.</div></details>'
+  var rappels='<div class="card"><h2 style="margin:0 0 4px">🔔 Rappels</h2>'
+    +'<div class="sub" style="margin-bottom:8px">Des e-mails de rappel envoyés à tes proches, et un abonnement à l\'agenda de ton téléphone.</div>'
     +'<div class="g2"><div><label>Email du père</label><input id="cfg-email-p" value="'+esc(cfg.emailPere||'')+'" placeholder="papa@exemple.com"></div>'
     +'<div><label>Email de la mère</label><input id="cfg-email-m" value="'+esc(cfg.emailMere||'')+'" placeholder="maman@exemple.com"></div></div>'
-    +'<p class="sub" style="margin:10px 0 2px"><b>Cours particuliers</b> — toujours ajoutés à l\'agenda Famille.</p>'
+    +'<p class="sub" style="margin:10px 0 2px"><b>Quand te prévenir ?</b></p>'
     +'<label class="chk" style="margin-top:4px"><input type="checkbox" id="cfg-veille"'+(cfg.veille?' checked':'')+'> <span>La veille au soir, à</span> <input type="time" id="cfg-heure-veille" value="'+esc(cfg.heureVeille||'20:00')+'" style="width:auto;display:inline-block;padding:2px 6px" onclick="event.stopPropagation()"></label>'
     +'<label class="chk"><input type="checkbox" id="cfg-matin"'+(cfg.matin?' checked':'')+'> Le matin même (~7h00)</label>'
-    +'<label class="chk"><input type="checkbox" id="cfg-1h"'+(cfg.uneHeure?' checked':'')+'> 1h avant un cours particulier <b>payant</b></label>'
-    +'<label class="chk"><input type="checkbox" id="cfg-alerte-pay"'+(cfg.alertePaiement!==false?' checked':'')+'> 💳 Rappel de <b>paiement</b> dans l\'agenda (1 semaine avant et à l\'avant-dernière séance)</label>'
-    +'<label class="chk"><input type="checkbox" id="cfg-rappel-fin"'+(cfg.rappelFin?' checked':'')+'> 🚗 Récupération : 30 min avant la <b>fin</b> du cours</label>'
-    +'<p class="sub" style="margin:14px 0 2px"><b>Lycée</b> — par défaut, RIEN n\'est ajouté à l\'agenda pour le lycée.</p>'
-    +'<label class="chk" style="margin-top:4px"><input type="checkbox" id="cfg-ecole-agenda" onchange="onEcoleAgendaChange()"'+(cfg.ecoleAgenda?' checked':'')+'> Ajouter les cours du <b>lycée</b> à l\'agenda de l\'enfant</label>'
-    +'<label class="chk" id="cfg-ecole-alerte-wrap" style="'+(cfg.ecoleAgenda?'':'opacity:.45')+'"><input type="checkbox" id="cfg-ecole-alerte"'+(cfg.ecoleAlerte?' checked':'')+(cfg.ecoleAgenda?'':' disabled')+'> Aussi y mettre un rappel (veille / matin, comme ci-dessus)</label>'
-    +'<div class="actions"><button class="b p" onclick="saveConfigForm()">Enregistrer</button>'
-    +'<button class="b" onclick="syncNow()">🔄 Synchroniser maintenant</button>'
-    +'<button class="b" onclick="resyncNow()">♻️ Tout resynchroniser</button>'
-    +'<button class="b" onclick="dedupeNow()">🧹 Supprimer les doublons</button>'
-    +'<button class="b d" onclick="deleteAllNow()">🗑 Supprimer toutes les alertes</button>'
-    +'<button class="b" onclick="testAlerteNow()">🔔 Tester une alerte maintenant</button></div>'
-    +'<div class="sub" style="margin-top:6px">Sans le déclencheur automatique installé une fois dans Apps Script (voir dernier message), il faut cliquer "Synchroniser" pour créer les événements. Après un changement de préférences, utilise "Tout resynchroniser" pour que ça s\'applique aux événements déjà créés.</div></div>';
+    +'<label class="chk"><input type="checkbox" id="cfg-1h"'+(cfg.uneHeure?' checked':'')+'> 1h avant un cours (alerte de l\'agenda du téléphone)</label>'
+    +'<div class="actions"><button class="b p" onclick="saveConfigForm()">Enregistrer</button></div>'
+    +'<p class="sub" style="margin:14px 0 2px"><b>📅 Agenda du téléphone</b></p>'
+    +'<div class="sub">Abonne l\'agenda de ton téléphone (Google Agenda, Apple, Outlook…) à ton lien personnel : tes séances s\'y affichent avec les alertes choisies ci-dessus.</div>'
+    +'<div class="actions"><button class="b" onclick="lienAgenda_()">📅 Obtenir mon lien d\'agenda</button></div><div id="agenda-lien"></div></div>';
   var enfants=D.enfants.map(function(e){
     var cs=D.cours.filter(function(c){return same(c.EnfantID,e.ID);});
     var ouvert=OPEN['e'+e.ID]!==undefined?OPEN['e'+e.ID]:D.enfants.length===1;
@@ -1729,7 +1720,7 @@ function vSet(){
           +'<div><label>Prix du rattrapage (DA)</label><input class="c-prixr" type="number" min="0" placeholder="auto" value="'+esc(c.PrixRattrapage||'')+'"></div>'
           +'<div><label>Frais d\'inscription (1re fois, DA)</label><input class="c-frais" type="number" min="0" placeholder="0" value="'+esc(c.FraisInscription||'')+'"></div></div>'
           +'<label class="chk"><input type="checkbox" class="c-unique"'+(isUnique(c)?' checked':'')+'> 🔂 <b>Session unique</b> (ne se répète pas : aucune session suivante, aucun rappel de paiement suivant)</label>'
-          +'<label class="chk"><input type="checkbox" class="c-taxi"'+(String(c.Chauffeur)==='1'?' checked':'')+'> 🚕 <b>Prévenir le chauffeur</b> (invitation Google Agenda : prénom, heure, lieu)</label>'
+          +'<label class="chk"><input type="checkbox" class="c-taxi"'+(String(c.Chauffeur)==='1'?' checked':'')+'> 🚕 <b>Prévenir le chauffeur</b> (e-mail la veille : prénom, heure, lieu)</label>'
           +'<label class="chk"><input type="checkbox" class="c-libre"'+(isLibre(c)?' checked':'')+'> 💝 <b>Tarif libre</b> (gestes de remerciement, aucun prix fixe : le prix ci-dessus est ignoré)</label>'
           +'<label>Jours habituels</label><div class="days">'+DAYS.map(function(d){
             return '<label><input type="checkbox" class="c-jour" value="'+d+'"'+(j.indexOf(d)>=0?' checked':'')+'>'+d+'</label>';}).join('')+'</div>'
@@ -1751,16 +1742,7 @@ function saveEnfantNom(btn){
   var c=btn.closest('.card');
   call('saveEnfant',{ID:c.dataset.eid,Nom:c.querySelector('.e-nom').value.trim(),Email:c.querySelector('.e-email').value.trim()});
 }
-function onEcoleAgendaChange(){
-  var on=document.getElementById('cfg-ecole-agenda').checked;
-  var alerte=document.getElementById('cfg-ecole-alerte');
-  alerte.disabled=!on;
-  if(!on)alerte.checked=false;
-  document.getElementById('cfg-ecole-alerte-wrap').style.opacity=on?'1':'.45';
-}
 function saveConfigForm(){
-  var hv=document.getElementById('cfg-heure-veille'), avant=(D.config&&D.config.heureVeille)||'20:00';
-  if(hv&&hv.value&&hv.value!==avant&&D.config&&D.config.veille!==false)setTimeout(function(){showToast('Heure de la veille changée : pour les séances déjà dans l\'agenda, touche « Tout resynchroniser »',null,null,7000);},400);
   call('saveConfig',{
     emailPere:v('cfg-email-p').trim(),
     emailMere:v('cfg-email-m').trim(),
@@ -1769,66 +1751,24 @@ function saveConfigForm(){
     veille:document.getElementById('cfg-veille').checked,
     matin:document.getElementById('cfg-matin').checked,
     uneHeure:document.getElementById('cfg-1h').checked,
-    heureVeille:(document.getElementById('cfg-heure-veille').value||'20:00'),
-    ecoleAgenda:document.getElementById('cfg-ecole-agenda').checked,
-    ecoleAlerte:document.getElementById('cfg-ecole-alerte').checked,
-    rappelFin:document.getElementById('cfg-rappel-fin').checked,
-    alertePaiement:document.getElementById('cfg-alerte-pay').checked
+    heureVeille:(document.getElementById('cfg-heure-veille').value||'20:00')
   });
 }
-var SYNC_NETT=0;
-function nettMsg_(){return SYNC_NETT?'\n\n🧹 '+SYNC_NETT+' événement(s) passé(s) retiré(s) de l\'agenda (l\'historique reste dans l\'appli).':'';}
-function syncLoop_(action,total,onDone,echecs){
-  echecs=echecs||[];
-  apiCall(action,[]).then(function(res){
-    total+=(res&&res.n)||0;SYNC_NETT+=(res&&res.nettoyes)||0;
-    if(res&&res.echecs&&res.echecs.length)echecs=echecs.concat(res.echecs);
-    if(res&&res.more){
-      document.getElementById('app').innerHTML='<div class="empty">Synchronisation en cours… '+total+' créé(s) jusqu\'ici.</div>';
-      syncLoop_(action,total,onDone,echecs);
-    }else{
-      onDone(total,echecs);
-    }
-  }).catch(function(e){
-    document.getElementById('app').style.opacity=1;
-    alert((e.message||e)+(total?(' ('+total+' créé(s) avant l\'erreur.)'):''));
-    boot();
-  });
+function lienAgenda_(){
+  var z=document.getElementById('agenda-lien');if(z)z.innerHTML='<div class="sub">…</div>';
+  apiCall('lienAgenda',[]).then(function(r){
+    z.innerHTML='<input id="agenda-url" readonly value="'+esc(r.url)+'" onclick="this.select()" style="margin-top:8px"><div class="actions"><button class="b p" onclick="copierAgenda_()">Copier le lien</button></div>'
+      +'<div class="sub">Google Agenda : Autres agendas → + → À partir de l\'URL.</div><div class="sub">iPhone : Réglages → Agenda → Comptes → Ajouter un compte → Autre → Agenda avec abonnement.</div><div class="sub">Ce lien est personnel : ne le partage pas.</div>';
+  },function(e){if(z)z.innerHTML='<div class="sub" style="color:var(--warn)">'+esc(e.message||String(e))+'</div>';});
 }
+function copierAgenda_(){
+  var i=document.getElementById('agenda-url');if(!i)return;i.select();
+  try{navigator.clipboard.writeText(i.value).then(function(){showToast('Lien copié',null,null,2500);},function(){document.execCommand('copy');});}catch(e){try{document.execCommand('copy');showToast('Lien copié',null,null,2500);}catch(e2){}}
+}
+function syncAuto_(){return Promise.resolve();} // plus de synchronisation Google : les rappels partent par e-mail et par le lien d'agenda
 function echecsMsg_(echecs){
   if(!echecs||!echecs.length)return'';
   return '\n\n⚠️ '+echecs.length+' invitation(s) n\'ont pas pu être envoyées :\n- '+echecs.join('\n- ');
-}
-function syncNow(){
-  SYNC_NETT=0;
-  document.getElementById('app').innerHTML='<div class="empty">Synchronisation en cours…</div>';
-  syncLoop_('syncCalendrierManuel',0,function(total,echecs){
-    alert((total?total+' événement(s) créé(s) dans Google Agenda.':'Rien de nouveau à créer (déjà à jour, ou aucun rappel activé).')+nettMsg_()+echecsMsg_(echecs));
-    boot();
-  });
-}
-function resyncNow(){
-  if(!confirm('Supprime tous les événements déjà créés dans Google Agenda puis les recrée avec les préférences actuelles. Ça peut prendre du temps s\'il y en a beaucoup. Continuer ?'))return;
-  document.getElementById('app').innerHTML='<div class="empty">Nettoyage puis resynchronisation en cours…</div>';
-  syncLoop_('resyncCalendrier',0,function(total,echecs){
-    alert((total?total+' événement(s) recréé(s).':'Terminé.')+echecsMsg_(echecs));
-    boot();
-  });
-}
-function deleteAllNow(){
-  if(!confirm('Supprime définitivement toutes les alertes déjà créées dans Google Agenda (sans les recréer). Continuer ?'))return;
-  document.getElementById('app').innerHTML='<div class="empty">Suppression en cours…</div>';
-  syncLoop_('supprimerToutesAlertes',0,function(total){
-    alert(total?total+' alerte(s) supprimée(s).':'Aucune alerte à supprimer.');
-    boot();
-  });
-}
-function dedupeNow(){
-  document.getElementById('app').style.opacity=.5;
-  apiCall('supprimerDoublons',[]).then(function(res){
-    document.getElementById('app').style.opacity=1;
-    alert(res&&res.n?res.n+' événement(s) en double supprimé(s) de l\'agenda Famille.':'Aucun doublon trouvé dans l\'agenda Famille.');
-  }).catch(function(e){document.getElementById('app').style.opacity=1;alert(e.message||e);});
 }
 function testChauffeurNow(){
   var email=v('cfg-email-t').trim();
@@ -1839,24 +1779,13 @@ function testChauffeurNow(){
 function call_saveEmailThenTest_(email){
   apiCall('saveConfig',[{emailChauffeur:email}]).then(function(){return apiCall('testerChauffeur',[]);}).then(function(r){
     document.getElementById('app').style.opacity=1;
-    var m='E-mail du chauffeur : '+r.email+'\nCours avec « 🚕 Prévenir le chauffeur » : '+r.coursCoches+'\nSéances prévues dans les 30 jours : '+r.seancesAVenir+'\nInvitations déjà créées : '+r.invitationsDejaCreees+'\n\n';
-    if(r.test==='ok')m+='✅ Invitation de test envoyée à '+r.email+' (événement à '+r.heure+'). Regarde sa boîte mail, son Google Agenda et ses courriers indésirables. Tu peux supprimer cet événement ensuite.';
+    var m='E-mail du chauffeur : '+r.email+'\nCours avec « 🚕 Prévenir le chauffeur » : '+r.coursCoches+'\nSéances prévues dans les 30 jours : '+r.seancesAVenir+'\n\n';
+    if(r.test==='ok')m+='✅ Message de test envoyé à '+r.email+' (à '+r.heure+'). Regarde sa boîte mail et ses courriers indésirables.';
     else m+='❌ '+r.test;
     if(r.test==='ok'&&!r.coursCoches)m+='\n\n⚠️ Aucun cours n\'est coché « 🚕 Prévenir le chauffeur » : les séances n\'enverront rien. Utilise le Réglage rapide ou la fiche du cours.';
     else if(r.test==='ok'&&!r.seancesAVenir)m+='\n\n⚠️ Aucune séance « Prévue » à venir pour ces cours.';
-    else if(r.test==='ok'&&!r.invitationsDejaCreees)m+='\n\nPense à « 🔄 Synchroniser maintenant » pour envoyer les invitations des séances.';
     alert(m);
   }).catch(function(e){document.getElementById('app').style.opacity=1;alert(e.message||e);});
-}
-function testAlerteNow(){
-  document.getElementById('app').style.opacity=.5;
-  apiCall('testAlerte',[]).then(function(res){
-    document.getElementById('app').style.opacity=1;
-    alert('Événement de test créé (aujourd\'hui à '+(res&&res.heure||'?')+'), avec une alerte programmée environ 1 minute après. Regarde ton agenda/téléphone. Tu peux le supprimer une fois vérifié.'+echecsMsg_(res&&res.echecs));
-  }).catch(function(e){
-    document.getElementById('app').style.opacity=1;
-    alert(e.message||e);
-  });
 }
 function newEnfant(){var n=prompt('Prénom ?');if(n)call('saveEnfant',{Nom:n.trim()});}
 function delEnfant(id){
@@ -1901,7 +1830,7 @@ function saveCoursForm(btn){
   var ancien=crs(c.dataset.id), nouveauxJours=[].slice.call(c.querySelectorAll('.c-jour:checked')).map(function(x){return x.value;}).sort().join(',');
   var changeJours=nouveauxJours!==String(ancien.Jours||'').split(',').map(function(x){return x.trim();}).filter(Boolean).sort().join(',');
   if(changeJours){
-    if(verCmp(D.version,'2026.10.04.14')<0)alert('⚠️ Le serveur n\'est pas à jour : les séances à venir ne seront PAS reprogrammées automatiquement. Recolle le dernier Code.gs dans Apps Script (Gérer les déploiements → Nouvelle version).');
+    if(verCmp(D.version,'2026.10.04.14')<0)alert('⚠️ Le serveur n\'est pas à jour : les séances à venir ne seront PAS reprogrammées automatiquement. Contacte l\'administrateur.');
     else showToast('Jours modifiés : séances à venir reprogrammées',null,null,5000);
   }
   var jours=[].slice.call(c.querySelectorAll('.c-jour:checked')).map(function(x){return x.value;}).join(',');
@@ -1918,18 +1847,6 @@ function saveCoursForm(btn){
     Heure:c.querySelector('.c-heure').value.trim(),Lieu:c.querySelector('.c-lieu').value.trim()});
   // jours ou horaire changés : l'agenda est mis à jour tout de suite (anciens événements retirés par le serveur, nouveaux créés ici)
   if(changeJours||String(ancien.Heure||'').trim()!==c.querySelector('.c-heure').value.trim())Q=Q.then(syncAuto_);
-}
-function syncAuto_(){
-  var tot=0,nett=0;
-  return new Promise(function(ok){
-    (function pas(){
-      apiCall('syncCalendrierManuel',[]).then(function(r){
-        tot+=(r&&r.n)||0;nett+=(r&&r.nettoyes)||0;
-        if(r&&r.more){pas();return;}
-        showToast('Agenda mis à jour'+(tot?' : '+tot+' événement(s) créé(s)':''),null,null,4000);ok();
-      }).catch(function(){ok();}); // pas d'agenda relié ou hors ligne : sans importance ici, « Synchroniser maintenant » reste disponible
-    })();
-  });
 }
 function setStat(id,st,trajet){
   closeM();
@@ -1967,7 +1884,7 @@ function coursFields_(p){
    +'<div><label>Frais d\'inscription (DA, 1re fois)</label><input id="'+p+'frais" type="number" min="0" placeholder="0"></div></div>'
    +'<div class="sub">Les frais d\'inscription s\'ajoutent au <b>premier paiement uniquement</b> (jamais récurrents).</div>'
    +'<label class="chk"><input type="checkbox" id="'+p+'unique"> 🔂 <b>Session unique</b> : ne se répète pas (aucune session suivante n\'est prévue)</label>'
-   +'<label class="chk"><input type="checkbox" id="'+p+'taxi"> 🚕 <b>Prévenir le chauffeur</b> (invitation Google Agenda : prénom, heure, lieu)</label>'
+   +'<label class="chk"><input type="checkbox" id="'+p+'taxi"> 🚕 <b>Prévenir le chauffeur</b> (e-mail la veille : prénom, heure, lieu)</label>'
    +'<label class="chk"><input type="checkbox" id="'+p+'libre"> 💝 <b>Tarif libre</b> : pas de prix fixe, seulement des gestes de remerciement</label>'
    +'<div class="sub">Tu rejoins en cours de session ? Indique le nombre de séances à rattraper : elles forment un 1re session courte, puis la session normale démarre juste après. Prix « auto » = proportionnel.</div>'
    +'<label>Jours habituels</label><div class="days">'+DAYS.map(function(d){
@@ -2025,7 +1942,7 @@ function okNewCours(eid){
 function chauffeurCard_(){
   var cfg=D.config||{}, ch=D.chauffeur, acces=!LEGACY_MODE&&ME&&!ME.membre;
   return '<div class="card"><h2 style="margin:0 0 4px">🚕 Chauffeur</h2>'
-    +'<div class="sub" style="margin-bottom:8px">Il reçoit chaque trajet dans Google Agenda (prénom, heure, lieu)'+(acces?' et peut avoir son propre espace : trajets de la semaine, ce qu\'il gagne, payé ou non':'')+'. À activer cours par cours : case « 🚕 Prévenir le chauffeur » sur la fiche du cours, ou dans le Réglage rapide.</div>'
+    +'<div class="sub" style="margin-bottom:8px">Il reçoit un e-mail de rappel la veille de ses trajets (prénom, heure, lieu)'+(acces?' et peut avoir son propre espace : trajets de la semaine, ce qu\'il gagne, payé ou non':'')+'. À activer cours par cours : case « 🚕 Prévenir le chauffeur » sur la fiche du cours, ou dans le Réglage rapide.</div>'
     +'<div class="g2"><div><label>E-mail du chauffeur</label><input id="cfg-email-t" type="email" value="'+esc(cfg.emailChauffeur||'')+'" placeholder="chauffeur@exemple.com"></div>'
     +'<div><label>Rémunération par trajet (DA)</label><input id="cfg-tarif-t" type="number" min="0" value="'+esc(cfg.tarifTrajet||'')+'" placeholder="ex. 300"></div></div>'
     +'<div class="sub">Un seul montant par trajet. Deux enfants au même cours, même heure : un seul trajet.</div>'
@@ -2802,7 +2719,7 @@ var AIDE={
     {t:'Suivre les sessions',img:'aide/06-sessions.jpg',p:['L\'onglet <b>Sessions</b> montre chaque session (Session 1, 2, 3…) de gauche à droite : séances faites, à venir, payée ou non.','Une <b>session</b> est un paquet de cours payé d\'un coup ; une <b>séance</b> est un cours.']},
     {t:'Les cas particuliers',p:['Dans la fiche d\'un cours (Réglages) :','• <b>Session offerte</b> : paiement de 0 DA, mode « Offert ».','• <b>Rattrapage</b> : « Séances à rattraper » pour une première session partielle.','• <b>Frais d\'inscription</b> : demandés une seule fois, avec la première session.','• <b>Session unique</b> : ne se répète pas, aucun rappel de paiement suivant.','• <b>Tarif libre</b> : gestes de remerciement sans prix fixe, jamais d\'impayé.']},
     {t:'Inviter ta famille',p:['Dans <b>Réglages</b> → « Inviter ma famille », saisis une adresse e-mail (jusqu\'à <b>5 personnes</b>) puis « Envoyer l\'invitation ». Pour un enfant : saisis son e-mail sur sa fiche, enregistre, puis touche « Inviter ».','La personne reçoit un e-mail avec un lien : elle choisit son mot de passe (une seule fois) et voit les mêmes séances et paiements que toi. Tu peux renvoyer ou retirer une invitation à tout moment.']},
-    {t:'Rappels, sauvegarde et installation',img:'aide/07-sauvegarde.jpg',p:['<b>Rappels Google Agenda</b> : Réglages → Rappels (si ton compte y est relié).','<b>Sauvegarde</b> : Réglages → Sauvegarde. « Exporter la base » télécharge toutes tes données ; « Importer » les restaure ; « Vider » repart de zéro (une copie de sécurité est téléchargée avant).','<b>Installer sur le téléphone</b> : Réglages → « Installer », ou menu du navigateur → « Sur l\'écran d\'accueil ».']}
+    {t:'Rappels, sauvegarde et installation',img:'aide/07-sauvegarde.jpg',p:['<b>Rappels</b> : Réglages → Rappels (e-mails la veille et le matin, et lien d\'abonnement à l\'agenda du téléphone).','<b>Sauvegarde</b> : Réglages → Sauvegarde. « Exporter la base » télécharge toutes tes données ; « Importer » les restaure ; « Vider » repart de zéro (une copie de sécurité est téléchargée avant).','<b>Installer sur le téléphone</b> : Réglages → « Installer », ou menu du navigateur → « Sur l\'écran d\'accueil ».']}
   ],
   admin:[
     {t:'Ton tableau de bord',img:'aide/10-admin.jpg',p:['Connecte-toi avec ton e-mail d\'administrateur : tu arrives sur ton tableau de bord (comptes, demandes, expirations, revenu mensuel).']},
@@ -2832,7 +2749,7 @@ var AIDE_L={
       {t:'متابعة الدورات',img:'aide/06-sessions.jpg',p:['يعرض قسم <b>الدورات</b> كل دورة (الدورة 1 و2 و3…) من اليسار إلى اليمين: الحصص المنجزة والقادمة ومدفوعة أم لا.','<b>الدورة</b> حزمة دروس تُدفع دفعة واحدة؛ و<b>الحصة</b> درس واحد.']},
       {t:'الحالات الخاصة',p:['في بطاقة الدرس (الإعدادات):','• <b>دورة مجانية</b>: دفعة بقيمة 0 د.ج وطريقة «مجاني».','• <b>تدارك</b>: «حصص للتدارك» لدورة أولى جزئية.','• <b>رسوم التسجيل</b>: تُطلب مرة واحدة مع الدورة الأولى.','• <b>دورة واحدة</b>: لا تتكرر ولا تذكير بدفعة تالية.','• <b>سعر حر</b>: مبالغ امتنان بلا سعر ثابت، ولا ديون أبدا.']},
       {t:'دعوة عائلتك',p:['في <b>الإعدادات</b> ← «دعوة عائلتي» اكتب بريدا إلكترونيا (حتى <b>5 أشخاص</b>) ثم «إرسال الدعوة». وللطفل: اكتب بريده في بطاقته واحفظ ثم اضغط «دعوة».','يصل الشخص بريد فيه رابط: يختار كلمة مروره ويرى نفس الحصص والمدفوعات. يمكنك إعادة إرسال الدعوة أو سحبها في أي وقت.']},
-      {t:'التذكيرات والنسخ الاحتياطي والتثبيت',img:'aide/07-sauvegarde.jpg',p:['<b>تذكيرات Google Agenda</b>: الإعدادات ← التذكيرات (إذا كان حسابك مرتبطا بها).','<b>النسخ الاحتياطي</b>: الإعدادات ← النسخ الاحتياطي. «تصدير البيانات» ينزّل كل بياناتك؛ «استيراد» يستعيدها؛ «مسح» يبدأ من الصفر (تُنزَّل نسخة أمان قبل ذلك).','<b>التثبيت على الهاتف</b>: الإعدادات ← «تثبيت» أو قائمة المتصفح ← «إضافة إلى الشاشة الرئيسية».']}
+      {t:'التذكيرات والنسخ الاحتياطي والتثبيت',img:'aide/07-sauvegarde.jpg',p:['<b>التذكيرات</b>: الإعدادات ← التذكيرات (رسائل بريد في اليوم السابق وفي الصباح، ورابط اشتراك في تقويم الهاتف).','<b>النسخ الاحتياطي</b>: الإعدادات ← النسخ الاحتياطي. «تصدير البيانات» ينزّل كل بياناتك؛ «استيراد» يستعيدها؛ «مسح» يبدأ من الصفر (تُنزَّل نسخة أمان قبل ذلك).','<b>التثبيت على الهاتف</b>: الإعدادات ← «تثبيت» أو قائمة المتصفح ← «إضافة إلى الشاشة الرئيسية».']}
     ],
     admin:[
       {t:'لوحة التحكم',img:'aide/10-admin.jpg',p:['سجّل الدخول ببريد المسؤول: تصل إلى لوحتك (الحسابات والطلبات وتواريخ الانتهاء والإيراد الشهري).']},
@@ -2860,7 +2777,7 @@ var AIDE_L={
       {t:'Follow the sessions',img:'aide/06-sessions.jpg',p:['<b>Sessions</b> shows each session (Session 1, 2, 3…) from left to right: lessons done, upcoming, paid or not.','A <b>session</b> is a bundle of lessons paid in one go; a <b>lesson</b> is a single class.']},
       {t:'Special cases',p:['In a course\'s card (Settings):','• <b>Free session</b>: payment of 0 DA, method “Free”.','• <b>Catch-up</b>: “Lessons to catch up” for a partial first session.','• <b>Registration fee</b>: asked only once, with the first session.','• <b>Single session</b>: does not repeat, no further payment reminder.','• <b>Free rate</b>: thank-you gestures without a fixed price, never anything unpaid.']},
       {t:'Invite your family',p:['In <b>Settings</b> → “Invite my family”, enter an email address (up to <b>5 people</b>) then “Send the invitation”. For a child: enter their email on their card, save, then tap “Invite”.','They receive an email with a link: they choose their password and see the same lessons and payments as you. You can resend or remove an invitation at any time.']},
-      {t:'Reminders, backup and installation',img:'aide/07-sauvegarde.jpg',p:['<b>Google Calendar reminders</b>: Settings → Reminders (if your account is linked).','<b>Backup</b>: Settings → Backup. “Export data” downloads all your data; “Import” restores it; “Clear” starts from zero (a safety copy is downloaded first).','<b>Install on your phone</b>: Settings → “Install”, or browser menu → “Add to home screen”.']}
+      {t:'Reminders, backup and installation',img:'aide/07-sauvegarde.jpg',p:['<b>Reminders</b>: Settings → Reminders (e-mails the evening before and in the morning, and a subscription link for your phone\'s calendar).','<b>Backup</b>: Settings → Backup. “Export data” downloads all your data; “Import” restores it; “Clear” starts from zero (a safety copy is downloaded first).','<b>Install on your phone</b>: Settings → “Install”, or browser menu → “Add to home screen”.']}
     ],
     admin:[
       {t:'Your dashboard',img:'aide/10-admin.jpg',p:['Log in with your administrator email: you land on your dashboard (accounts, requests, expiry dates, monthly revenue).']},
@@ -2912,6 +2829,7 @@ function aideRender_(){
 }
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAide();});
 var NOUVEAUTES=[
+  ['2026.11.26','Démo en un clic (bouton « Essayer la démo ») ; rappels par e-mail la veille et le matin ; lien d\'abonnement à l\'agenda du téléphone (Réglages → Rappels).'],
   ['2026.10.18','Séances : les séances passées jamais cochées apparaissent en haut de l\'onglet, dans une carte « À valider » (tous mois confondus), avec « Non faite » et « Ratée ».'],
   ['2026.10.17','Séance non faite : si le cours n\'a aucun jour habituel, l\'appli ne propose plus une date au hasard (le lendemain) : tu choisis la date.'],
   ['2026.10.17','Chauffeur : quand tu changes son e-mail, les trajets à venir de l\'agenda passent à la nouvelle adresse (l\'ancienne n\'est plus invitée) ; bouton « Remplacer l\'ancien invité » si l\'e-mail avait déjà été changé.'],
