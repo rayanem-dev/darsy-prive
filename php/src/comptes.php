@@ -104,6 +104,7 @@ function vue_($c) {
 function modeInscription() { return ['mode' => modeInscription_()]; }
 /** `rester` : « Rester connecté » (30 jours) ; faux = session courte (1 jour). Absent (ancien site) = 30 jours. */
 function connexion($email, $motDePasse, $rester = null) {
+    if (strtolower(trim(s_($email))) === 'demo' && s_($motDePasse) === 'demo') return demo(); // identifiant de démonstration « demo / demo »
     $cle = 'echecs_' . substr(sha_(normEmail_($email)), 0, 16);
     if ((int)cache_get_($cle) >= MAX_ECHECS) erreur_("Trop d'essais : réessaie dans 15 minutes.");
     $c = trouverParEmail_($email);

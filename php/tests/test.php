@@ -210,6 +210,9 @@ erreurAttendue('démo : pas d\'import', api('importerBase', [['app' => 'darsy', 
 data(api('saveConfig', [['emailPere' => 'quelquun@x.dz', 'veille' => true, 'heureVeille' => '19:30']], $dm['token']));
 $MAIL_OUTBOX = []; rappelsEmail_(strtotime(fmt_() . ' 19:35:00'));
 t('démo : aucun e-mail envoyé à un tiers', !array_filter($MAIL_OUTBOX, fn($m) => $m['to'] === 'quelquun@x.dz'));
+$dm2 = data(api('connexion', ['demo', 'demo']));
+t('démo : identifiant « demo / demo » accepté', !empty($dm2['token']) && $dm2['compte']['Email'] === DEMO_EMAIL);
+erreurAttendue('demo avec un autre mot de passe refusé', api('connexion', ['demo', 'autre']), 'incorrect');
 data(api('saveEnfant', [['Nom' => 'Intrus']], $dm['token']));
 props_set_('DEMO_JOUR', '2000-01-01'); majDemoNuit_();
 $dd = data(api('getData', [], data(api('demo', []))['token']));
