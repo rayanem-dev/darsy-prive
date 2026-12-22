@@ -6,7 +6,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 <IfModule mod_headers.c>
   # Toujours relire la page, le service worker, le manifeste et la version.
-  <FilesMatch "^(index\.html|sw\.js|version\.json|nouveautes\.json|manifest\.json)$">
+  <FilesMatch "^(index\.html|sw\.js|version\.json|nouveautes\.json|naim-kb\.json|aide-(fr|en|ar)\.html|manifest\.json)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   # La vitrine jawladev.com lit la version et l'icône de Darsy+ : autorisation de cette seule origine.
@@ -21,10 +21,19 @@ Options -Indexes
 # Politique de contenu de Darsy+ : l'application utilise des scripts et gestionnaires écrits dans la page ('unsafe-inline'),
 # aucune ressource externe (les liens Google Drive / Maps / jawladev.com sont de simples liens). Remplace toute politique plus stricte héritée du serveur.
 <IfModule mod_headers.c>
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://naim.jawladev.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>
 
 # Notes de version publiques (lues par la vitrine côté serveur) : toujours autorisées.
 <Files "nouveautes.json">
   Require all granted
+</Files>
+
+# Base de connaissances de l'assistant Naïm (lue côté serveur, sans CORS) : JSON en UTF-8, jamais en cache.
+<Files "naim-kb.json">
+  Require all granted
+  <IfModule mod_headers.c>
+    Header set Content-Type "application/json; charset=utf-8"
+    Header set Cache-Control "no-cache"
+  </IfModule>
 </Files>

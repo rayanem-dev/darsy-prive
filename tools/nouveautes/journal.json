@@ -1,5 +1,18 @@
 [
  {
+  "version": "2026.12.22.1",
+  "date": "2026-12-22",
+  "fr": [
+   "Naïm, l'assistant qui répond à vos questions sur l'utilisation de Darsy+, et une page d'aide pour chaque langue."
+  ],
+  "en": [
+   "Naïm, the assistant that answers your questions about using Darsy+, and a help page in each language."
+  ],
+  "ar": [
+   "نعيم، المساعد الذي يجيب عن أسئلتك حول استخدام «درسي+»، وصفحة مساعدة لكل لغة."
+  ]
+ },
+ {
   "version": "2026.12.19.1",
   "date": "2026-12-19",
   "fr": [

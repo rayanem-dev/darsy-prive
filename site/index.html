@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Darsy+</title>
-<link rel="manifest" href="manifest.json?v=2026.12.19.1">
+<link rel="manifest" href="manifest.json?v=2026.12.22.1">
 <meta name="theme-color" content="#3b5bdb">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.12.19.1">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2026.12.19.1">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026.12.19.1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.12.22.1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2026.12.22.1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2026.12.22.1">
 <link rel="stylesheet" href="basdepage.css">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -466,9 +466,10 @@ var PALETTE=(function(){
 <script src="i18n.js"></script>
 <script src="basdepage.js"></script>
 <script src="boutoninstaller.js"></script>
+<script src="naim.js"></script>
 <script>
 var DEFAULT_API_URL = 'api/index.php'; // serveur PHP / MySQL du même site (même origine)
-var APP_VERSION='2026.12.19.1';
+var APP_VERSION='2026.12.22.1';
 // Version MINIMALE du serveur (Code.gs) dont ce site a besoin (reprogrammation des séances, gestes, horaire par séance…).
 // À relever quand une nouveauté dépend du serveur ; sous cette version, un avertissement s'affiche en haut de l'appli.
 var MIN_SERVER='2026.10.16.5';
@@ -2891,6 +2892,7 @@ BasDePage.monter({
   cle:'darsy'
 });
 
+try{Naim.monter({app:'darsy'});}catch(e){} // assistant Naïm (brique lib) : recherche dans l'aide publiée (aide-*.html), en bas à gauche
 try{BoutonInstaller.monter({cible:'#bt-installer',icone:'icon-192.png',langue:(localStorage.getItem('darsy-lang')||'fr'),serviceWorker:'sw.js'});}catch(e){} // pastille « Installer » (brique lib) : toujours visible tant que l'appli n'est pas installée
 boot();
 

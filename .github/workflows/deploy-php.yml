@@ -8,7 +8,7 @@ name: Déploiement Darsy+ (FTPS)
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'php/**', 'admin/**', 'tools/nouveautes/**', '.github/workflows/deploy-php.yml']
+    paths: ['site/**', 'php/**', 'admin/**', 'tools/nouveautes/**', 'tools/naim/**', 'tools/kit/contenu.py', '.github/workflows/deploy-php.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +38,8 @@ jobs:
           rm -rf out/api/tests out/api/config.php
       - name: Générer nouveautes.json (notes de version publiques, même version que version.json)
         run: node tools/nouveautes/generer.js out/nouveautes.json
+      - name: Générer naim-kb.json et les pages d'aide ancrées (depuis le manuel, jamais à la main)
+        run: python3 tools/naim/generer.py out
       - name: Envoyer sur l'hébergement
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -53,7 +55,7 @@ jobs:
             **/.git*/**
       - name: Vérifier que nouveautes.json et version.json sont servis (200) avec la même version
         run: |
-          for f in nouveautes.json version.json; do
+          for f in nouveautes.json version.json naim-kb.json aide-fr.html; do
             ok=0
             for i in 1 2 3 4 5 6; do
               code=$(curl -s -o "/tmp/$f" -w '%{http_code}' "https://darsy.jawladev.com/$f?t=$(date +%s)") && [ "$code" = "200" ] && ok=1 && break
@@ -64,4 +66,6 @@ jobs:
           v1=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/version.json','utf8')).version)")
           v2=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/nouveautes.json','utf8')).versions[0].version)")
           [ "$v1" = "$v2" ] || { echo "::error::version.json ($v1) et nouveautes.json ($v2) diffèrent"; exit 1; }
-          echo "nouveautes.json en ligne, version $v2"
+          v3=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/naim-kb.json','utf8')).version)")
+          [ "$v1" = "$v3" ] || { echo "::error::version.json ($v1) et naim-kb.json ($v3) diffèrent"; exit 1; }
+          echo "nouveautes.json et naim-kb.json en ligne, version $v2"

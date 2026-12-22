@@ -6,7 +6,7 @@
  */
 
 // Version du serveur : à garder identique à APP_VERSION de site/index.html.
-const VERSION = '2026.12.19.1';
+const VERSION = '2026.12.22.1';
 const DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const SHEETS = [
     'Enfants'       => ['ID', 'Nom', 'Photo', 'Email'],
